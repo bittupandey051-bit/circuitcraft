@@ -117,9 +117,11 @@ export const TopBar: React.FC<TopBarProps> = ({ svgRef, onToggleScreenShare }) =
       {/* Left: Brand + Editable project name */}
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="flex items-center gap-2 text-teal-700 font-semibold text-sm tracking-tight shrink-0">
-          <div className="w-7 h-7 rounded-lg bg-teal-50 border border-teal-200/80 flex items-center justify-center shadow-subtle">
-            <Cpu className="w-4 h-4 text-teal-700" />
-          </div>
+          <img
+            src="./favicon.png"
+            alt="CircuitCraft"
+            className="w-7 h-7 rounded-lg object-cover shadow-subtle border border-slate-200/80"
+          />
           <span className="hidden sm:inline text-slate-900 font-semibold">CircuitCraft</span>
         </div>
 
