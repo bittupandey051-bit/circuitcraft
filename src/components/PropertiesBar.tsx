@@ -214,7 +214,7 @@ export const PropertiesBar: React.FC = () => {
             </label>
           )}
 
-          {selectedComp.type === 'arduino_uno' && (
+          {(selectedComp.type === 'arduino_uno' || selectedComp.type === 'arduino_nano') && (
             <button
               type="button"
               onClick={() => setCodeEditorOpen(true)}
@@ -223,6 +223,110 @@ export const PropertiesBar: React.FC = () => {
               <Code2 className="w-3.5 h-3.5" />
               Edit Sketch
             </button>
+          )}
+
+          {selectedComp.type === 'power_rail' && (
+            <select
+              value={String(selectedComp.props.railMode ?? '5V')}
+              onChange={(e) => updateComponentProp(selectedComp.id, 'railMode', e.target.value)}
+              className="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono text-slate-900 outline-none"
+            >
+              <option value="5V">+5V</option>
+              <option value="3.3V">+3.3V</option>
+              <option value="GND">GND</option>
+            </select>
+          )}
+
+          {selectedComp.type === 'multimeter' && (
+            <select
+              value={String(selectedComp.props.mode ?? 'V')}
+              onChange={(e) => updateComponentProp(selectedComp.id, 'mode', e.target.value)}
+              className="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono text-slate-900 outline-none"
+            >
+              <option value="V">Voltage (V)</option>
+              <option value="A">Current (mA)</option>
+              <option value="R">Resistance (Ω)</option>
+            </select>
+          )}
+
+          {selectedComp.type === 'servo_sg90' && (
+            <label className="inline-flex items-center gap-1.5 text-slate-600">
+              <span>Angle</span>
+              <input
+                type="range"
+                min="0"
+                max="180"
+                value={Number(selectedComp.props.angle ?? 90)}
+                onChange={(e) => updateComponentProp(selectedComp.id, 'angle', Number(e.target.value))}
+                className="w-24 accent-teal-700"
+              />
+              <span className="font-mono text-slate-800">{Number(selectedComp.props.angle ?? 90)}°</span>
+            </label>
+          )}
+
+          {selectedComp.type === 'sensor_soil' && (
+            <label className="inline-flex items-center gap-1.5 text-slate-600">
+              <span>Moisture</span>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={Number(selectedComp.props.moisture ?? 55)}
+                onChange={(e) => updateComponentProp(selectedComp.id, 'moisture', Number(e.target.value))}
+                className="w-24 accent-teal-700"
+              />
+              <span className="font-mono text-slate-800">{Number(selectedComp.props.moisture ?? 55)}%</span>
+            </label>
+          )}
+
+          {selectedComp.type === 'sensor_flex' && (
+            <label className="inline-flex items-center gap-1.5 text-slate-600">
+              <span>Bend</span>
+              <input
+                type="range"
+                min="0"
+                max="180"
+                value={Number(selectedComp.props.bend ?? 20)}
+                onChange={(e) => updateComponentProp(selectedComp.id, 'bend', Number(e.target.value))}
+                className="w-24 accent-teal-700"
+              />
+              <span className="font-mono text-slate-800">{Number(selectedComp.props.bend ?? 20)}°</span>
+            </label>
+          )}
+
+          {selectedComp.type === 'seven_segment' && (
+            <label className="inline-flex items-center gap-1 text-slate-600">
+              <span>Digit</span>
+              <input
+                type="number"
+                min="0"
+                max="9"
+                value={Number(selectedComp.props.digit ?? 8)}
+                onChange={(e) => updateComponentProp(selectedComp.id, 'digit', Math.max(0, Math.min(9, Number(e.target.value))))}
+                className="w-12 px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono text-slate-900"
+              />
+            </label>
+          )}
+
+          {selectedComp.type === 'lcd_16x2' && (
+            <>
+              <input
+                type="text"
+                maxLength={16}
+                value={String(selectedComp.props.line1 ?? '')}
+                onChange={(e) => updateComponentProp(selectedComp.id, 'line1', e.target.value)}
+                placeholder="Line 1"
+                className="w-28 px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono text-slate-900"
+              />
+              <input
+                type="text"
+                maxLength={16}
+                value={String(selectedComp.props.line2 ?? '')}
+                onChange={(e) => updateComponentProp(selectedComp.id, 'line2', e.target.value)}
+                placeholder="Line 2"
+                className="w-28 px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono text-slate-900"
+              />
+            </>
           )}
 
           {isSimulating && simState && (
@@ -259,7 +363,7 @@ export const PropertiesBar: React.FC = () => {
       </div>
 
       {/* Lightweight inline modal for Arduino sketch editing */}
-      {codeEditorOpen && selectedComp.type === 'arduino_uno' && (
+      {codeEditorOpen && (selectedComp.type === 'arduino_uno' || selectedComp.type === 'arduino_nano') && (
         <div className="fixed inset-0 bg-slate-900/20 flex items-center justify-center z-50 p-4">
           <div className="w-full max-w-xl bg-white border border-slate-200 rounded-lg overflow-hidden flex flex-col max-h-[80vh]">
             <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">

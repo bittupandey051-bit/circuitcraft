@@ -37,6 +37,8 @@ function CategoryIcon({ category }: { category: ComponentCategory }) {
       return <ToggleRight className={cls} />;
     case 'active':
       return <Cpu className={cls} />;
+    case 'transistors':
+      return <Zap className={cls} />;
     case 'sensors':
       return <Radio className={cls} />;
     case 'outputs':

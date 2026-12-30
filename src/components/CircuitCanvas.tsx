@@ -148,6 +148,10 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
       updateComponentProp(comp.id, 'closed', !Boolean(comp.props.closed));
     } else if (comp.type === 'push_button') {
       updateComponentProp(comp.id, 'pressed', !Boolean(comp.props.pressed));
+    } else if (comp.type === 'sensor_pir') {
+      updateComponentProp(comp.id, 'motion', !Boolean(comp.props.motion));
+    } else if (comp.type === 'sensor_ir') {
+      updateComponentProp(comp.id, 'signalActive', !Boolean(comp.props.signalActive));
     }
   };
 
@@ -270,15 +274,34 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
                   const isHovered =
                     hoveredPin?.componentId === comp.id &&
                     hoveredPin?.pinId === pin.id;
-                  const radius = comp.type === 'breadboard' ? (isHovered || isStart ? 4.5 : 3) : (isHovered || isStart ? 5.5 : 3.8);
+                  const radius =
+                    comp.type === 'breadboard' || comp.type === 'breadboard_full'
+                      ? isHovered || isStart ? 4.5 : 3
+                      : isHovered || isStart ? 5.5 : 3.8;
                   return (
                     <circle
                       key={pin.id}
                       cx={pin.x}
                       cy={pin.y}
                       r={radius}
-                      fill={isStart ? '#d97706' : isHovered ? '#0f766e' : comp.type === 'breadboard' ? 'transparent' : '#ffffff'}
-                      stroke={isStart ? '#b45309' : isHovered ? '#0f766e' : comp.type === 'breadboard' ? 'transparent' : '#334155'}
+                      fill={
+                        isStart
+                          ? '#d97706'
+                          : isHovered
+                            ? '#0f766e'
+                            : comp.type === 'breadboard' || comp.type === 'breadboard_full'
+                              ? 'transparent'
+                              : '#ffffff'
+                      }
+                      stroke={
+                        isStart
+                          ? '#b45309'
+                          : isHovered
+                            ? '#0f766e'
+                            : comp.type === 'breadboard' || comp.type === 'breadboard_full'
+                              ? 'transparent'
+                              : '#334155'
+                      }
                       strokeWidth="1.5"
                       className="cursor-crosshair"
                       onMouseEnter={() =>

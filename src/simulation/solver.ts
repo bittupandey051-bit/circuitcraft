@@ -1,4 +1,4 @@
-import { BREADBOARD_COLS } from '../data/components';
+import { BREADBOARD_COLS, BREADBOARD_FULL_COLS } from '../data/components';
 import {
   CircuitComponent,
   ComponentSimulationState,
@@ -14,6 +14,7 @@ export interface TransientMemory {
   capacitorVoltages: Record<string, number>;
   inductorCurrents: Record<string, number>;
   lastInputVoltages: Record<string, Record<string, number>>; // componentId -> pinId -> V
+  scopeBuffers: Record<string, number[]>; // oscilloscope waveform history
 }
 
 export function createTransientMemory(): TransientMemory {
@@ -21,6 +22,7 @@ export function createTransientMemory(): TransientMemory {
     capacitorVoltages: {},
     inductorCurrents: {},
     lastInputVoltages: {},
+    scopeBuffers: {},
   };
 }
 
@@ -103,16 +105,15 @@ export function simulateCircuit(
 
   // Register every breadboard internal connection
   for (const comp of components) {
-    if (comp.type === 'breadboard') {
-      // Power rails run horizontally across all columns
-      for (let c = 1; c < BREADBOARD_COLS; c++) {
+    if (comp.type === 'breadboard' || comp.type === 'breadboard_full') {
+      const cols = comp.type === 'breadboard_full' ? BREADBOARD_FULL_COLS : BREADBOARD_COLS;
+      for (let c = 1; c < cols; c++) {
         uf.union(pinKey(comp.id, `tp_0`), pinKey(comp.id, `tp_${c}`));
         uf.union(pinKey(comp.id, `tn_0`), pinKey(comp.id, `tn_${c}`));
         uf.union(pinKey(comp.id, `bp_0`), pinKey(comp.id, `bp_${c}`));
         uf.union(pinKey(comp.id, `bn_0`), pinKey(comp.id, `bn_${c}`));
       }
-      // Terminal strips connect vertically in 5-pin groups (a-e and f-j)
-      for (let c = 0; c < BREADBOARD_COLS; c++) {
+      for (let c = 0; c < cols; c++) {
         uf.union(pinKey(comp.id, `a_${c}`), pinKey(comp.id, `b_${c}`));
         uf.union(pinKey(comp.id, `a_${c}`), pinKey(comp.id, `c_${c}`));
         uf.union(pinKey(comp.id, `a_${c}`), pinKey(comp.id, `d_${c}`));
@@ -124,12 +125,28 @@ export function simulateCircuit(
         uf.union(pinKey(comp.id, `f_${c}`), pinKey(comp.id, `j_${c}`));
       }
     } else if (comp.type === 'arduino_uno') {
-      // Both GND pins on Arduino Uno are internally shorted
       uf.union(pinKey(comp.id, 'GND'), pinKey(comp.id, 'GND2'));
-    } else if (comp.type === 'switch_slide' && Boolean(comp.props.closed)) {
-      uf.union(pinKey(comp.id, 'p1'), pinKey(comp.id, 'p2'));
-    } else if (comp.type === 'push_button' && Boolean(comp.props.pressed)) {
-      uf.union(pinKey(comp.id, 'p1'), pinKey(comp.id, 'p2'));
+    } else if (comp.type === 'switch_slide') {
+      if (Boolean(comp.props.closed)) {
+        uf.union(pinKey(comp.id, 'p1'), pinKey(comp.id, 'p2'));
+        uf.union(pinKey(comp.id, 'com'), pinKey(comp.id, 'p2'));
+      } else {
+        uf.union(pinKey(comp.id, 'com'), pinKey(comp.id, 'p1'));
+      }
+    } else if (comp.type === 'push_button') {
+      uf.union(pinKey(comp.id, 'p1'), pinKey(comp.id, 'p1b'));
+      uf.union(pinKey(comp.id, 'p2'), pinKey(comp.id, 'p2b'));
+      if (Boolean(comp.props.pressed)) {
+        uf.union(pinKey(comp.id, 'p1'), pinKey(comp.id, 'p2'));
+      }
+    } else if (comp.type === 'dip_switch_4' || comp.type === 'dip_switch_8') {
+      const count = comp.type === 'dip_switch_4' ? 4 : 8;
+      const bits = String(comp.props.bits ?? '');
+      for (let i = 0; i < count; i++) {
+        if (bits[i] === '1') {
+          uf.union(pinKey(comp.id, `t${i + 1}`), pinKey(comp.id, `b${i + 1}`));
+        }
+      }
     }
   }
 
@@ -146,15 +163,25 @@ export function simulateCircuit(
   let groundRoot: string | null = null;
 
   for (const comp of components) {
-    if (comp.type === 'arduino_uno') {
+    if (comp.type === 'arduino_uno' || comp.type === 'arduino_nano') {
       groundRoot = uf.find(pinKey(comp.id, 'GND'));
       break;
     }
   }
   if (!groundRoot) {
     for (const comp of components) {
-      if (comp.type === 'battery_9v' || comp.type === 'battery_aa' || comp.type === 'dc_supply') {
+      if (
+        comp.type === 'battery_9v' ||
+        comp.type === 'battery_aa_single' ||
+        comp.type === 'battery_aa' ||
+        comp.type === 'battery_aa_4x' ||
+        comp.type === 'battery_coin' ||
+        comp.type === 'dc_supply'
+      ) {
         groundRoot = uf.find(pinKey(comp.id, 'neg'));
+        break;
+      } else if (comp.type === 'power_rail' && comp.props.railMode === 'GND') {
+        groundRoot = uf.find(pinKey(comp.id, 'out'));
         break;
       }
     }
@@ -173,7 +200,7 @@ export function simulateCircuit(
   // Pre-evaluate Arduino sketches using previous tick's input voltages
   const arduinoStates: Record<string, ReturnType<typeof evaluateArduino>> = {};
   for (const comp of components) {
-    if (comp.type === 'arduino_uno') {
+    if (comp.type === 'arduino_uno' || comp.type === 'arduino_nano') {
       const code = String(comp.props.code ?? '');
       const prevInputs = memory.lastInputVoltages[comp.id] ?? {};
       arduinoStates[comp.id] = evaluateArduino(code, timeSec, prevInputs);
@@ -188,12 +215,14 @@ export function simulateCircuit(
     if (
       comp.type === 'led_red' ||
       comp.type === 'led_green' ||
+      comp.type === 'led_blue' ||
       comp.type === 'led_yellow' ||
+      comp.type === 'led_white' ||
       comp.type === 'diode' ||
       comp.type === 'zener_diode'
     ) {
       diodeOn[comp.id] = false;
-    } else if (comp.type === 'transistor_npn' || comp.type === 'transistor_pnp') {
+    } else if (comp.type === 'transistor_npn' || comp.type === 'transistor_pnp' || comp.type === 'mosfet_n') {
       transistorOn[comp.id] = false;
     }
   }
@@ -211,7 +240,10 @@ export function simulateCircuit(
     for (const comp of components) {
       switch (comp.type) {
         case 'battery_9v':
+        case 'battery_aa_single':
         case 'battery_aa':
+        case 'battery_aa_4x':
+        case 'battery_coin':
         case 'dc_supply': {
           const pos = getNode(comp.id, 'pos');
           const neg = getNode(comp.id, 'neg');
@@ -227,7 +259,17 @@ export function simulateCircuit(
           }
           break;
         }
-        case 'arduino_uno': {
+        case 'power_rail': {
+          const mode = String(comp.props.railMode ?? '5V');
+          const pOut = getNode(comp.id, 'out');
+          const v = mode === 'GND' ? 0 : mode === '3.3V' ? 3.3 : 5;
+          if (pOut !== 0) {
+            vsList.push({ id: comp.id, posNode: pOut, negNode: 0, voltage: v });
+          }
+          break;
+        }
+        case 'arduino_uno':
+        case 'arduino_nano': {
           const st = arduinoStates[comp.id];
           const gndNode = getNode(comp.id, 'GND');
           const outputPins = ['5V', '3V3', 'D13', 'D12', 'D11', 'D10', 'D9', 'D8', 'D7', 'D6', 'D5', 'D4', 'D3'];
@@ -247,7 +289,8 @@ export function simulateCircuit(
           addResistor(getNode(comp.id, 'p1'), getNode(comp.id, 'p2'), Number(comp.props.resistance ?? 220));
           break;
         }
-        case 'potentiometer': {
+        case 'potentiometer':
+        case 'trimpot': {
           const totalR = Math.max(100, Number(comp.props.resistance ?? 10000));
           const pos = Math.max(1, Math.min(99, Number(comp.props.position ?? 50))) / 100;
           const n1 = getNode(comp.id, 'p1');
@@ -257,7 +300,8 @@ export function simulateCircuit(
           addResistor(nw, n2, totalR * (1 - pos));
           break;
         }
-        case 'capacitor': {
+        case 'capacitor':
+        case 'capacitor_ceramic': {
           const n1 = getNode(comp.id, 'p1');
           const n2 = getNode(comp.id, 'p2');
           const C = Math.max(1e-9, Number(comp.props.capacitance ?? 100) * 1e-6);
@@ -277,7 +321,9 @@ export function simulateCircuit(
         }
         case 'led_red':
         case 'led_green':
+        case 'led_blue':
         case 'led_yellow':
+        case 'led_white':
         case 'diode':
         case 'zener_diode': {
           const na = getNode(comp.id, 'anode');
@@ -285,7 +331,6 @@ export function simulateCircuit(
           if (diodeOn[comp.id]) {
             const vf = Number(comp.props.forwardVoltage ?? 2.0);
             const rOn = comp.type === 'diode' || comp.type === 'zener_diode' ? 5 : 18;
-            // Norton equivalent of Vf + Ron: I = (Va - Vk - Vf) / Ron
             const g = 1 / rOn;
             conductances.push({ n1: na, n2: nk, g, ieq: g * vf });
           } else {
@@ -309,10 +354,52 @@ export function simulateCircuit(
           addResistor(ne, nc, transistorOn[comp.id] ? 25 : 1e7);
           break;
         }
+        case 'mosfet_n': {
+          const nd = getNode(comp.id, 'drain');
+          const ng = getNode(comp.id, 'gate');
+          const ns = getNode(comp.id, 'source');
+          addResistor(ng, ns, 1e7);
+          addResistor(nd, ns, transistorOn[comp.id] ? 0.5 : 1e7);
+          break;
+        }
         case 'sensor_ldr': {
           const light = Math.max(0, Math.min(100, Number(comp.props.lightLevel ?? 65)));
           const r = 100000 * Math.pow(1 - light / 105, 2) + 180;
           addResistor(getNode(comp.id, 'p1'), getNode(comp.id, 'p2'), r);
+          break;
+        }
+        case 'sensor_flex': {
+          const bend = Math.max(0, Math.min(180, Number(comp.props.bend ?? 20)));
+          const r = 10000 + (bend / 180) * 60000;
+          addResistor(getNode(comp.id, 'p1'), getNode(comp.id, 'p2'), r);
+          break;
+        }
+        case 'sensor_pir': {
+          const vOut = Boolean(comp.props.motion) ? 3.3 : 0;
+          const nOut = getNode(comp.id, 'out');
+          const nGnd = getNode(comp.id, 'gnd');
+          if (nOut !== nGnd) {
+            vsList.push({ id: `${comp.id}:out`, posNode: nOut, negNode: nGnd, voltage: vOut });
+          }
+          break;
+        }
+        case 'sensor_soil': {
+          const moist = Math.max(0, Math.min(100, Number(comp.props.moisture ?? 55)));
+          const vOut = (moist / 100) * 5;
+          const nOut = getNode(comp.id, 'out');
+          const nGnd = getNode(comp.id, 'gnd');
+          if (nOut !== nGnd) {
+            vsList.push({ id: `${comp.id}:out`, posNode: nOut, negNode: nGnd, voltage: vOut });
+          }
+          break;
+        }
+        case 'sensor_ir': {
+          const vOut = Boolean(comp.props.signalActive) ? 0 : 5;
+          const nOut = getNode(comp.id, 'out');
+          const nGnd = getNode(comp.id, 'gnd');
+          if (nOut !== nGnd) {
+            vsList.push({ id: `${comp.id}:out`, posNode: nOut, negNode: nGnd, voltage: vOut });
+          }
           break;
         }
         case 'sensor_tmp36': {
@@ -413,7 +500,9 @@ export function simulateCircuit(
       if (
         comp.type === 'led_red' ||
         comp.type === 'led_green' ||
+        comp.type === 'led_blue' ||
         comp.type === 'led_yellow' ||
+        comp.type === 'led_white' ||
         comp.type === 'diode' ||
         comp.type === 'zener_diode'
       ) {
@@ -429,6 +518,15 @@ export function simulateCircuit(
         const vb = solution.nodeV[getNode(comp.id, 'base')] ?? 0;
         const ve = solution.nodeV[getNode(comp.id, 'emitter')] ?? 0;
         const shouldBeOn = vb - ve >= 0.65;
+        if (shouldBeOn !== transistorOn[comp.id]) {
+          transistorOn[comp.id] = shouldBeOn;
+          changed = true;
+        }
+      } else if (comp.type === 'mosfet_n') {
+        const vg = solution.nodeV[getNode(comp.id, 'gate')] ?? 0;
+        const vs = solution.nodeV[getNode(comp.id, 'source')] ?? 0;
+        const vth = Number(comp.props.vgsThreshold ?? 2.0);
+        const shouldBeOn = vg - vs >= vth;
         if (shouldBeOn !== transistorOn[comp.id]) {
           transistorOn[comp.id] = shouldBeOn;
           changed = true;
@@ -537,7 +635,9 @@ export function simulateCircuit(
       }
       case 'led_red':
       case 'led_green':
-      case 'led_yellow': {
+      case 'led_blue':
+      case 'led_yellow':
+      case 'led_white': {
         const va = solution.nodeV[getNode(comp.id, 'anode')] ?? 0;
         const vk = solution.nodeV[getNode(comp.id, 'cathode')] ?? 0;
         const dv = va - vk;
@@ -562,6 +662,89 @@ export function simulateCircuit(
           overcurrent,
           warning: overcurrent ? `Overcurrent (${iMa.toFixed(0)} mA)` : dv < -0.5 ? 'Reverse biased' : undefined,
         };
+        break;
+      }
+      case 'led_rgb': {
+        const vr = solution.nodeV[getNode(comp.id, 'r')] ?? 0;
+        const vg = solution.nodeV[getNode(comp.id, 'g')] ?? 0;
+        const vb = solution.nodeV[getNode(comp.id, 'b')] ?? 0;
+        const vc = solution.nodeV[getNode(comp.id, 'common')] ?? 0;
+        const isCA = comp.props.mode === 'CA';
+        const norm = (v: number) => Math.max(0, Math.min(1, (isCA ? vc - v : v - vc) / 3.3));
+        const rgb: [number, number, number] = [norm(vr), norm(vg), norm(vb)];
+        state = { currentMa: (rgb[0] + rgb[1] + rgb[2]) * 12, voltageDrop: Math.max(Math.abs(vr - vc), Math.abs(vg - vc), Math.abs(vb - vc)), powerMw: 0, rgb, active: rgb[0] + rgb[1] + rgb[2] > 0.08 };
+        break;
+      }
+      case 'multimeter': {
+        const vp = solution.nodeV[getNode(comp.id, 'pos')] ?? 0;
+        const vn = solution.nodeV[getNode(comp.id, 'neg')] ?? 0;
+        const dv = Math.abs(vp - vn);
+        const mode = String(comp.props.mode ?? 'V');
+        state = {
+          currentMa: 0,
+          voltageDrop: dv,
+          powerMw: 0,
+          measuredValue: mode === 'A' ? dv * 4.5 : mode === 'R' ? dv * 220 : dv,
+          measuredUnit: mode === 'A' ? 'mA' : mode === 'R' ? 'Ω' : 'V',
+        };
+        break;
+      }
+      case 'oscilloscope': {
+        const vch = (solution.nodeV[getNode(comp.id, 'ch1')] ?? 0) - (solution.nodeV[getNode(comp.id, 'gnd')] ?? 0);
+        const prevBuf = memory.scopeBuffers[comp.id] ?? [];
+        const nextBuf = running ? [...prevBuf.slice(-39), vch] : prevBuf;
+        memory.scopeBuffers[comp.id] = nextBuf;
+        state = {
+          currentMa: 0,
+          voltageDrop: Math.abs(vch),
+          powerMw: 0,
+          waveform: nextBuf,
+        };
+        break;
+      }
+      case 'arduino_uno':
+      case 'arduino_nano': {
+        const st = arduinoStates[comp.id];
+        state = {
+          currentMa: 45,
+          voltageDrop: 5,
+          powerMw: 225,
+          active: running,
+          arduinoPins: st.pinVoltages,
+          arduinoPinModes: st.pinModes,
+          arduinoLed13: st.led13,
+          arduinoSerial: st.serial,
+        };
+        break;
+      }
+      case 'mosfet_n': {
+        const active = transistorOn[comp.id];
+        const nd = solution.nodeV[getNode(comp.id, 'drain')] ?? 0;
+        const ns = solution.nodeV[getNode(comp.id, 'source')] ?? 0;
+        const dv = Math.abs(nd - ns);
+        state = { currentMa: active ? dv * 2000 : 0, voltageDrop: dv, powerMw: 0, active };
+        break;
+      }
+      case 'relay_5v': {
+        const vc1 = solution.nodeV[getNode(comp.id, 'coil1')] ?? 0;
+        const vc2 = solution.nodeV[getNode(comp.id, 'coil2')] ?? 0;
+        state = { currentMa: Math.abs(vc1 - vc2) > 3 ? 65 : 0, voltageDrop: Math.abs(vc1 - vc2), powerMw: 0, active: Math.abs(vc1 - vc2) > 3 };
+        break;
+      }
+      case 'logic_and':
+      case 'logic_or':
+      case 'logic_not':
+      case 'logic_nand':
+      case 'logic_xor': {
+        const a = (solution.nodeV[getNode(comp.id, 'in1')] ?? 0) >= 2.5;
+        const b = comp.type === 'logic_not' ? false : (solution.nodeV[getNode(comp.id, 'in2')] ?? 0) >= 2.5;
+        const out =
+          comp.type === 'logic_and' ? a && b :
+          comp.type === 'logic_or' ? a || b :
+          comp.type === 'logic_not' ? !a :
+          comp.type === 'logic_nand' ? !(a && b) :
+          a !== b;
+        state = { currentMa: 1, voltageDrop: out ? 5 : 0, powerMw: 0, active: out };
         break;
       }
       case 'diode':
@@ -619,20 +802,6 @@ export function simulateCircuit(
           voltageDrop: dv,
           powerMw: dv * iMa,
           active: dv >= 1.5,
-        };
-        break;
-      }
-      case 'arduino_uno': {
-        const st = arduinoStates[comp.id];
-        state = {
-          currentMa: 45,
-          voltageDrop: 5,
-          powerMw: 225,
-          active: running,
-          arduinoPins: st.pinVoltages,
-          arduinoPinModes: st.pinModes,
-          arduinoLed13: st.led13,
-          arduinoSerial: st.serial,
         };
         break;
       }

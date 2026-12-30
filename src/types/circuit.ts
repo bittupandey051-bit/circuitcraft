@@ -4,34 +4,78 @@ export type ComponentCategory =
   | 'diodes'
   | 'controls'
   | 'active'
+  | 'transistors'
   | 'sensors'
   | 'outputs'
   | 'prototyping';
 
 export type ComponentType =
+  // 1. Power Sources
   | 'battery_9v'
+  | 'battery_aa_single'
   | 'battery_aa'
+  | 'battery_aa_4x'
+  | 'battery_coin'
   | 'dc_supply'
+  | 'power_rail'
+  // 2. Passive
   | 'resistor'
+  | 'potentiometer'
+  | 'trimpot'
+  | 'capacitor_ceramic'
   | 'capacitor'
   | 'inductor'
+  // 3. Diodes & LEDs
   | 'led_red'
   | 'led_green'
+  | 'led_blue'
   | 'led_yellow'
+  | 'led_white'
+  | 'led_rgb'
   | 'diode'
   | 'zener_diode'
-  | 'switch_slide'
+  | 'seven_segment'
+  // 4. Switches & Controls
   | 'push_button'
-  | 'potentiometer'
+  | 'switch_slide'
+  | 'dip_switch_4'
+  | 'dip_switch_8'
+  | 'relay_5v'
+  // 5. Microcontrollers & ICs
+  | 'arduino_uno'
+  | 'arduino_nano'
+  | 'ic_555'
+  | 'ic_l293d'
+  | 'ic_74hc595'
+  | 'logic_and'
+  | 'logic_or'
+  | 'logic_not'
+  | 'logic_nand'
+  | 'logic_xor'
+  | 'op_amp'
+  // 6. Transistors
   | 'transistor_npn'
   | 'transistor_pnp'
-  | 'arduino_uno'
+  | 'mosfet_n'
+  // 7. Sensors
   | 'sensor_ldr'
-  | 'sensor_tmp36'
   | 'sensor_ultrasonic'
-  | 'dc_motor'
+  | 'sensor_tmp36'
+  | 'sensor_pir'
+  | 'sensor_soil'
+  | 'sensor_ir'
+  | 'sensor_flex'
+  // 8. Outputs & Actuators
   | 'buzzer'
-  | 'breadboard';
+  | 'dc_motor'
+  | 'servo_sg90'
+  | 'lcd_16x2'
+  | 'neopixel_strip'
+  // 9. Prototyping & Measurement Tools
+  | 'breadboard'
+  | 'breadboard_full'
+  | 'multimeter'
+  | 'oscilloscope';
 
 export type PinDirection = 'passive' | 'power' | 'ground' | 'digital' | 'analog' | 'input' | 'output';
 
@@ -89,13 +133,18 @@ export interface ComponentSimulationState {
   voltageDrop: number;
   powerMw: number;
   brightness?: number; // 0..1 for LEDs
+  rgb?: [number, number, number]; // 0..1 for RGB LED / NeoPixel
   rpm?: number; // 0..1 normalized speed for motor
-  active?: boolean; // for buzzer, diode forward conducting, transistor on
+  servoAngle?: number; // 0..180 for servo
+  active?: boolean; // for buzzer, diode forward conducting, transistor, relay, etc.
   warning?: string; // e.g., 'Overcurrent', 'Reverse bias'
   overcurrent?: boolean;
   capacitorVoltage?: number;
   inductorCurrent?: number;
-  arduinoPins?: Record<string, number>; // pinId -> voltage (0 or 5 or PWM avg)
+  measuredValue?: number; // multimeter reading
+  measuredUnit?: string; // 'V', 'mA', 'Ω'
+  waveform?: number[]; // oscilloscope sampled voltages
+  arduinoPins?: Record<string, number>;
   arduinoPinModes?: Record<string, 'INPUT' | 'OUTPUT' | 'INPUT_PULLUP'>;
   arduinoLed13?: boolean;
   arduinoSerial?: string[];

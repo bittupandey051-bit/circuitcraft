@@ -1,6 +1,7 @@
 import React from 'react';
 import { BREADBOARD_COLS, BREADBOARD_PITCH, COMPONENT_CATALOG } from '../data/components';
 import { CircuitComponent, ComponentSimulationState, ComponentType } from '../types/circuit';
+import { ExtraComponentSvg } from './ExtraComponentSvg';
 
 interface ComponentSvgProps {
   component: CircuitComponent;
@@ -887,7 +888,14 @@ export const ComponentSvg: React.FC<ComponentSvgProps> = ({
     }
 
     default:
-      return null;
+      return (
+        <ExtraComponentSvg
+          component={component}
+          simState={simState}
+          isSimulating={isSimulating}
+          onInteractiveClick={onInteractiveClick}
+        />
+      );
   }
 };
 
