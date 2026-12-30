@@ -39,6 +39,7 @@ interface CircuitStore {
   messages: ChatMessage[];
   isSharingScreen: boolean;
   activePresetId: string | null;
+  lockNotice: string | null;
 
   // Actions
   setProjectName: (name: string) => void;
@@ -73,6 +74,7 @@ interface CircuitStore {
   clearMessages: () => void;
   setIsSharingScreen: (sharing: boolean) => void;
   insertCodeIntoArduino: (code: string) => boolean;
+  showLockNotice: (message?: string) => void;
 }
 
 function makeId(prefix: string): string {
@@ -192,16 +194,27 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
     messages: INITIAL_MESSAGES,
     isSharingScreen: false,
     activePresetId: STARTER_PRESET.id,
+    lockNotice: null,
 
     setProjectName: (name) => {
       set({ projectName: name });
       saveToStorage(name, get().components, get().wires);
     },
 
+    showLockNotice: (message = 'Simulation is running — stop simulation to edit the circuit.') => {
+      set({ lockNotice: message });
+      window.setTimeout(() => {
+        if (get().lockNotice === message) {
+          set({ lockNotice: null });
+        }
+      }, 2400);
+    },
+
     addComponent: (type, x, y) => {
       const def = COMPONENT_CATALOG[type];
       const state = get();
       if (state.isSimulating) {
+        state.showLockNotice();
         return {
           id: '',
           type,
@@ -252,7 +265,11 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
 
     rotateSelected: () => {
       const state = get();
-      if (state.isSimulating || !state.selection.componentId) return;
+      if (state.isSimulating) {
+        state.showLockNotice();
+        return;
+      }
+      if (!state.selection.componentId) return;
       const components = state.components.map((c) =>
         c.id === state.selection.componentId
           ? { ...c, rotation: (c.rotation + 90) % 360 }
@@ -289,7 +306,10 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
 
     deleteComponent: (id) => {
       const state = get();
-      if (state.isSimulating) return;
+      if (state.isSimulating) {
+        state.showLockNotice();
+        return;
+      }
       const components = state.components.filter((c) => c.id !== id);
       const wires = state.wires.filter(
         (w) => w.from.componentId !== id && w.to.componentId !== id,
@@ -308,7 +328,10 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
 
     deleteWire: (id) => {
       const state = get();
-      if (state.isSimulating) return;
+      if (state.isSimulating) {
+        state.showLockNotice();
+        return;
+      }
       const wires = state.wires.filter((w) => w.id !== id);
       set({
         history: pushHistory(state),

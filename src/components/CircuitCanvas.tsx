@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
+import { ZoomIn, ZoomOut, Maximize2, Lock } from 'lucide-react';
 import { COMPONENT_CATALOG } from '../data/components';
 import { useCircuitStore } from '../store/useCircuitStore';
 import { CircuitComponent, ComponentType } from '../types/circuit';
@@ -34,6 +34,8 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
   const updateComponentProp = useCircuitStore((s) => s.updateComponentProp);
   const setZoom = useCircuitStore((s) => s.setZoom);
   const setPan = useCircuitStore((s) => s.setPan);
+  const lockNotice = useCircuitStore((s) => s.lockNotice);
+  const showLockNotice = useCircuitStore((s) => s.showLockNotice);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [mouseWorld, setMouseWorld] = useState<{ x: number; y: number } | null>(null);
@@ -60,7 +62,10 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    if (isSimulating) return;
+    if (isSimulating) {
+      showLockNotice();
+      return;
+    }
     const type = e.dataTransfer.getData('application/circuitcraft-component') as ComponentType;
     if (!type || !COMPONENT_CATALOG[type]) return;
     const pt = clientToWorld(e.clientX, e.clientY);
@@ -94,7 +99,12 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
     e.stopPropagation();
     selectComponent(comp.id);
     // Lock circuit geometry while simulation is running
-    if (isSimulating) return;
+    if (isSimulating) {
+      if (comp.type !== 'switch_slide' && comp.type !== 'push_button' && comp.type !== 'sensor_pir' && comp.type !== 'sensor_ir') {
+        showLockNotice('Simulation is running — stop simulation to move components.');
+      }
+      return;
+    }
     dragState.current = {
       mode: 'component',
       componentId: comp.id,
@@ -145,7 +155,10 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
 
   const handlePinClick = (e: React.MouseEvent, componentId: string, pinId: string) => {
     e.stopPropagation();
-    if (isSimulating) return;
+    if (isSimulating) {
+      showLockNotice('Simulation is running — stop simulation to add or change wires.');
+      return;
+    }
     if (!pendingWireFrom) {
       startWireFrom(componentId, pinId);
     } else {
@@ -349,6 +362,14 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
           })}
         </g>
       </svg>
+
+      {/* Lock reason toast when editing is attempted during simulation */}
+      {lockNotice && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-amber-50 border border-amber-300 text-amber-900 text-xs font-medium px-3.5 py-2 rounded-full shadow-pill select-none pointer-events-none">
+          <Lock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+          <span>{lockNotice}</span>
+        </div>
+      )}
 
       {/* Subtle glass-border simulation status pill (bottom-left) */}
       <div className="absolute bottom-3.5 left-3.5 flex items-center gap-2 bg-white/90 backdrop-blur-sm border border-slate-200/90 shadow-pill rounded-full px-3 py-1.5 text-[11px] text-slate-700 select-none">
