@@ -1,0 +1,299 @@
+import React, { useState } from 'react';
+import { RotateCw, Trash2, Code2, X } from 'lucide-react';
+import { COMPONENT_CATALOG } from '../data/components';
+import { useCircuitStore } from '../store/useCircuitStore';
+import { WIRE_COLORS } from '../types/circuit';
+
+export const PropertiesBar: React.FC = () => {
+  const selection = useCircuitStore((s) => s.selection);
+  const components = useCircuitStore((s) => s.components);
+  const wires = useCircuitStore((s) => s.wires);
+  const simulation = useCircuitStore((s) => s.simulation);
+  const isSimulating = useCircuitStore((s) => s.isSimulating);
+
+  const rotateSelected = useCircuitStore((s) => s.rotateSelected);
+  const deleteSelected = useCircuitStore((s) => s.deleteSelected);
+  const updateComponentProp = useCircuitStore((s) => s.updateComponentProp);
+  const updateComponentLabel = useCircuitStore((s) => s.updateComponentLabel);
+  const updateSelectedWireColor = useCircuitStore((s) => s.updateSelectedWireColor);
+
+  const [codeEditorOpen, setCodeEditorOpen] = useState(false);
+
+  const selectedComp = selection.componentId
+    ? components.find((c) => c.id === selection.componentId)
+    : undefined;
+  const selectedWire = selection.wireId
+    ? wires.find((w) => w.id === selection.wireId)
+    : undefined;
+
+  if (!selectedComp && !selectedWire) return null;
+
+  if (selectedWire) {
+    return (
+      <div className="h-10 shrink-0 bg-slate-50 border-b border-slate-200 px-3 flex items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-3">
+          <span className="font-semibold text-slate-800">Wire</span>
+          <div className="flex items-center gap-1.5">
+            {WIRE_COLORS.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                title={c.name}
+                onClick={() => updateSelectedWireColor(c.value)}
+                className={`w-4 h-4 rounded-full border ${
+                  selectedWire.color === c.value
+                    ? 'ring-2 ring-offset-1 ring-teal-600 border-white'
+                    : 'border-slate-300'
+                }`}
+                style={{ backgroundColor: c.value }}
+              />
+            ))}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={deleteSelected}
+          className="inline-flex items-center gap-1 px-2 py-1 rounded text-red-600 hover:bg-red-50 font-medium"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+          Delete
+        </button>
+      </div>
+    );
+  }
+
+  if (!selectedComp) return null;
+  const def = COMPONENT_CATALOG[selectedComp.type];
+  const simState = simulation.componentStates[selectedComp.id];
+
+  return (
+    <>
+      <div className="h-10 shrink-0 bg-slate-50 border-b border-slate-200 px-3 flex items-center justify-between gap-3 text-xs overflow-x-auto">
+        <div className="flex items-center gap-3 shrink-0">
+          <span className="font-semibold text-slate-800">{def.shortName}</span>
+
+          <label className="inline-flex items-center gap-1 text-slate-600">
+            <span>ID</span>
+            <input
+              type="text"
+              value={selectedComp.label}
+              onChange={(e) => updateComponentLabel(selectedComp.id, e.target.value)}
+              className="w-14 px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono text-slate-900 outline-none focus:border-teal-600"
+            />
+          </label>
+
+          {selectedComp.props.voltage !== undefined && (
+            <label className="inline-flex items-center gap-1 text-slate-600">
+              <span>V</span>
+              <input
+                type="number"
+                step="0.5"
+                min="1"
+                max="24"
+                value={Number(selectedComp.props.voltage)}
+                onChange={(e) => updateComponentProp(selectedComp.id, 'voltage', Number(e.target.value))}
+                className="w-16 px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono text-slate-900 outline-none focus:border-teal-600"
+              />
+            </label>
+          )}
+
+          {selectedComp.type === 'resistor' && (
+            <label className="inline-flex items-center gap-1 text-slate-600">
+              <span>Ω</span>
+              <input
+                type="number"
+                step="10"
+                min="1"
+                max="1000000"
+                value={Number(selectedComp.props.resistance)}
+                onChange={(e) => updateComponentProp(selectedComp.id, 'resistance', Math.max(1, Number(e.target.value)))}
+                className="w-20 px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono text-slate-900 outline-none focus:border-teal-600"
+              />
+            </label>
+          )}
+
+          {selectedComp.type === 'capacitor' && (
+            <label className="inline-flex items-center gap-1 text-slate-600">
+              <span>µF</span>
+              <input
+                type="number"
+                step="10"
+                min="1"
+                max="10000"
+                value={Number(selectedComp.props.capacitance)}
+                onChange={(e) => updateComponentProp(selectedComp.id, 'capacitance', Math.max(1, Number(e.target.value)))}
+                className="w-20 px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono text-slate-900 outline-none focus:border-teal-600"
+              />
+            </label>
+          )}
+
+          {selectedComp.type === 'inductor' && (
+            <label className="inline-flex items-center gap-1 text-slate-600">
+              <span>mH</span>
+              <input
+                type="number"
+                step="10"
+                min="1"
+                max="10000"
+                value={Number(selectedComp.props.inductance)}
+                onChange={(e) => updateComponentProp(selectedComp.id, 'inductance', Math.max(1, Number(e.target.value)))}
+                className="w-20 px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono text-slate-900 outline-none focus:border-teal-600"
+              />
+            </label>
+          )}
+
+          {selectedComp.type === 'potentiometer' && (
+            <label className="inline-flex items-center gap-1.5 text-slate-600">
+              <span>Knob</span>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={Number(selectedComp.props.position ?? 50)}
+                onChange={(e) => updateComponentProp(selectedComp.id, 'position', Number(e.target.value))}
+                className="w-24 accent-teal-700"
+              />
+              <span className="font-mono text-slate-800">{Number(selectedComp.props.position ?? 50)}%</span>
+            </label>
+          )}
+
+          {selectedComp.type === 'sensor_ldr' && (
+            <label className="inline-flex items-center gap-1.5 text-slate-600">
+              <span>Light</span>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={Number(selectedComp.props.lightLevel ?? 65)}
+                onChange={(e) => updateComponentProp(selectedComp.id, 'lightLevel', Number(e.target.value))}
+                className="w-24 accent-teal-700"
+              />
+              <span className="font-mono text-slate-800">{Number(selectedComp.props.lightLevel ?? 65)}%</span>
+            </label>
+          )}
+
+          {selectedComp.type === 'sensor_tmp36' && (
+            <label className="inline-flex items-center gap-1.5 text-slate-600">
+              <span>°C</span>
+              <input
+                type="range"
+                min="-20"
+                max="100"
+                value={Number(selectedComp.props.temperature ?? 25)}
+                onChange={(e) => updateComponentProp(selectedComp.id, 'temperature', Number(e.target.value))}
+                className="w-24 accent-teal-700"
+              />
+              <span className="font-mono text-slate-800">{Number(selectedComp.props.temperature ?? 25)}°C</span>
+            </label>
+          )}
+
+          {selectedComp.type === 'sensor_ultrasonic' && (
+            <label className="inline-flex items-center gap-1.5 text-slate-600">
+              <span>cm</span>
+              <input
+                type="range"
+                min="2"
+                max="400"
+                value={Number(selectedComp.props.distanceCm ?? 42)}
+                onChange={(e) => updateComponentProp(selectedComp.id, 'distanceCm', Number(e.target.value))}
+                className="w-24 accent-teal-700"
+              />
+              <span className="font-mono text-slate-800">{Number(selectedComp.props.distanceCm ?? 42)}cm</span>
+            </label>
+          )}
+
+          {selectedComp.type === 'buzzer' && (
+            <label className="inline-flex items-center gap-1.5 text-slate-600 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(selectedComp.props.soundEnabled)}
+                onChange={(e) => updateComponentProp(selectedComp.id, 'soundEnabled', e.target.checked)}
+                className="accent-teal-700"
+              />
+              <span>Audio</span>
+            </label>
+          )}
+
+          {selectedComp.type === 'arduino_uno' && (
+            <button
+              type="button"
+              onClick={() => setCodeEditorOpen(true)}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 font-medium"
+            >
+              <Code2 className="w-3.5 h-3.5" />
+              Edit Sketch
+            </button>
+          )}
+
+          {isSimulating && simState && (
+            <div className="flex items-center gap-2 pl-2 border-l border-slate-200 font-mono text-[11px] text-slate-600">
+              <span>{simState.voltageDrop.toFixed(2)}V</span>
+              <span>{simState.currentMa.toFixed(1)}mA</span>
+              {simState.warning && (
+                <span className="text-amber-700 font-sans font-semibold">{simState.warning}</span>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={rotateSelected}
+            title="Rotate 90° (R)"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded text-slate-700 hover:bg-slate-200/70"
+          >
+            <RotateCw className="w-3.5 h-3.5" />
+            <span>Rotate</span>
+          </button>
+          <button
+            type="button"
+            onClick={deleteSelected}
+            title="Delete (Del)"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded text-red-600 hover:bg-red-50"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Delete</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Lightweight inline modal for Arduino sketch editing */}
+      {codeEditorOpen && selectedComp.type === 'arduino_uno' && (
+        <div className="fixed inset-0 bg-slate-900/20 flex items-center justify-center z-50 p-4">
+          <div className="w-full max-w-xl bg-white border border-slate-200 rounded-lg overflow-hidden flex flex-col max-h-[80vh]">
+            <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                <Code2 className="w-4 h-4 text-teal-700" />
+                <span>Arduino Sketch ({selectedComp.label})</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCodeEditorOpen(false)}
+                className="p-1 text-slate-500 hover:text-slate-900 rounded"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <textarea
+              value={String(selectedComp.props.code ?? '')}
+              onChange={(e) => updateComponentProp(selectedComp.id, 'code', e.target.value)}
+              spellCheck={false}
+              className="flex-1 min-h-[280px] p-3 font-mono text-xs text-slate-800 bg-white outline-none resize-none leading-relaxed"
+            />
+            <div className="px-4 py-2 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-[11px] text-slate-500">
+              <span>Supports pinMode, digitalWrite, digitalRead, analogRead, analogWrite, delay.</span>
+              <button
+                type="button"
+                onClick={() => setCodeEditorOpen(false)}
+                className="px-3 py-1 rounded bg-teal-700 text-white font-medium hover:bg-teal-800"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};

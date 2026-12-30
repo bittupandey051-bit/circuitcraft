@@ -1,0 +1,356 @@
+import React, { useRef, useState } from 'react';
+import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
+import { COMPONENT_CATALOG } from '../data/components';
+import { useCircuitStore } from '../store/useCircuitStore';
+import { CircuitComponent, ComponentType } from '../types/circuit';
+import { buildOrthogonalWirePath, getPinWorldPosition, getWireEndpoints } from '../utils/geometry';
+import { ComponentSvg } from './ComponentSvg';
+
+interface CircuitCanvasProps {
+  svgRef: React.RefObject<SVGSVGElement>;
+}
+
+export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
+  const components = useCircuitStore((s) => s.components);
+  const wires = useCircuitStore((s) => s.wires);
+  const selection = useCircuitStore((s) => s.selection);
+  const isSimulating = useCircuitStore((s) => s.isSimulating);
+  const simulation = useCircuitStore((s) => s.simulation);
+  const activeTool = useCircuitStore((s) => s.activeTool);
+  const wireColor = useCircuitStore((s) => s.wireColor);
+  const pendingWireFrom = useCircuitStore((s) => s.pendingWireFrom);
+  const zoom = useCircuitStore((s) => s.zoom);
+  const pan = useCircuitStore((s) => s.pan);
+
+  const addComponent = useCircuitStore((s) => s.addComponent);
+  const moveComponent = useCircuitStore((s) => s.moveComponent);
+  const selectComponent = useCircuitStore((s) => s.selectComponent);
+  const selectWire = useCircuitStore((s) => s.selectWire);
+  const startWireFrom = useCircuitStore((s) => s.startWireFrom);
+  const completeWireTo = useCircuitStore((s) => s.completeWireTo);
+  const cancelPendingWire = useCircuitStore((s) => s.cancelPendingWire);
+  const updateComponentProp = useCircuitStore((s) => s.updateComponentProp);
+  const setZoom = useCircuitStore((s) => s.setZoom);
+  const setPan = useCircuitStore((s) => s.setPan);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [mouseWorld, setMouseWorld] = useState<{ x: number; y: number } | null>(null);
+  const [hoveredPin, setHoveredPin] = useState<{ componentId: string; pinId: string; label: string } | null>(null);
+
+  const dragState = useRef<{
+    mode: 'component' | 'pan' | null;
+    componentId?: string;
+    startClientX: number;
+    startClientY: number;
+    origX: number;
+    origY: number;
+    moved: boolean;
+  }>({ mode: null, startClientX: 0, startClientY: 0, origX: 0, origY: 0, moved: false });
+
+  const clientToWorld = (clientX: number, clientY: number) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return { x: 0, y: 0 };
+    return {
+      x: (clientX - rect.left - pan.x) / zoom,
+      y: (clientY - rect.top - pan.y) / zoom,
+    };
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    const type = e.dataTransfer.getData('application/circuitcraft-component') as ComponentType;
+    if (!type || !COMPONENT_CATALOG[type]) return;
+    const pt = clientToWorld(e.clientX, e.clientY);
+    addComponent(type, pt.x, pt.y);
+  };
+
+  const handleCanvasPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (e.button === 1 || (e.button === 0 && e.target === svgRef.current)) {
+      if (pendingWireFrom) {
+        cancelPendingWire();
+      }
+      selectComponent(null);
+      dragState.current = {
+        mode: 'pan',
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        origX: pan.x,
+        origY: pan.y,
+        moved: false,
+      };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+  };
+
+  const handleComponentPointerDown = (e: React.PointerEvent, comp: CircuitComponent) => {
+    if (activeTool === 'wire') return;
+    e.stopPropagation();
+    selectComponent(comp.id);
+    dragState.current = {
+      mode: 'component',
+      componentId: comp.id,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origX: comp.x,
+      origY: comp.y,
+      moved: false,
+    };
+    svgRef.current?.setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const world = clientToWorld(e.clientX, e.clientY);
+    setMouseWorld(world);
+
+    const ds = dragState.current;
+    if (ds.mode === 'pan') {
+      const dx = e.clientX - ds.startClientX;
+      const dy = e.clientY - ds.startClientY;
+      setPan({ x: ds.origX + dx, y: ds.origY + dy });
+    } else if (ds.mode === 'component' && ds.componentId) {
+      const dx = (e.clientX - ds.startClientX) / zoom;
+      const dy = (e.clientY - ds.startClientY) / zoom;
+      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) ds.moved = true;
+      moveComponent(ds.componentId, ds.origX + dx, ds.origY + dy, false);
+    }
+  };
+
+  const handlePointerUp = () => {
+    const ds = dragState.current;
+    if (ds.mode === 'component' && ds.componentId && ds.moved) {
+      const comp = components.find((c) => c.id === ds.componentId);
+      if (comp) {
+        moveComponent(ds.componentId, comp.x, comp.y, true);
+      }
+    }
+    dragState.current = { mode: null, startClientX: 0, startClientY: 0, origX: 0, origY: 0, moved: false };
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) > 0) {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.08 : 0.92;
+      setZoom(zoom * factor);
+    }
+  };
+
+  const handlePinClick = (e: React.MouseEvent, componentId: string, pinId: string) => {
+    e.stopPropagation();
+    if (!pendingWireFrom) {
+      startWireFrom(componentId, pinId);
+    } else {
+      completeWireTo(componentId, pinId);
+    }
+  };
+
+  const handleInteractiveToggle = (comp: CircuitComponent) => {
+    if (comp.type === 'switch_slide') {
+      updateComponentProp(comp.id, 'closed', !Boolean(comp.props.closed));
+    } else if (comp.type === 'push_button') {
+      updateComponentProp(comp.id, 'pressed', !Boolean(comp.props.pressed));
+    }
+  };
+
+  // Pending wire preview coordinates
+  let pendingPreviewPath: string | null = null;
+  if (pendingWireFrom && mouseWorld) {
+    const fromComp = components.find((c) => c.id === pendingWireFrom.componentId);
+    if (fromComp) {
+      const p1 = getPinWorldPosition(fromComp, pendingWireFrom.pinId);
+      if (p1) {
+        pendingPreviewPath = buildOrthogonalWirePath(p1.x, p1.y, mouseWorld.x, mouseWorld.y);
+      }
+    }
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={handleDrop}
+      onWheel={handleWheel}
+      className="relative flex-1 h-full bg-white canvas-grid overflow-hidden"
+    >
+      <svg
+        ref={svgRef}
+        className={`w-full h-full touch-none ${activeTool === 'wire' ? 'cursor-crosshair' : 'cursor-default'}`}
+        onPointerDown={handleCanvasPointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+      >
+        <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
+          {/* Wires layer */}
+          {wires.map((wire) => {
+            const pts = getWireEndpoints(wire, components);
+            if (!pts) return null;
+            const path = buildOrthogonalWirePath(pts.x1, pts.y1, pts.x2, pts.y2);
+            const selected = selection.wireId === wire.id;
+            return (
+              <g key={wire.id}>
+                {/* Wide invisible hit target for easy selection */}
+                <path
+                  d={path}
+                  fill="none"
+                  stroke="transparent"
+                  strokeWidth="12"
+                  className="cursor-pointer"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    selectWire(wire.id);
+                  }}
+                />
+                <path
+                  d={path}
+                  fill="none"
+                  stroke={selected ? '#d97706' : wire.color}
+                  strokeWidth={selected ? '3.5' : '2.6'}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="pointer-events-none"
+                />
+              </g>
+            );
+          })}
+
+          {/* Pending wire preview */}
+          {pendingPreviewPath && (
+            <path
+              d={pendingPreviewPath}
+              fill="none"
+              stroke={wireColor}
+              strokeWidth="2.4"
+              strokeDasharray="6 4"
+              strokeLinecap="round"
+              className="pointer-events-none"
+            />
+          )}
+
+          {/* Components layer */}
+          {components.map((comp) => {
+            const def = COMPONENT_CATALOG[comp.type];
+            const selected = selection.componentId === comp.id;
+            const simState = simulation.componentStates[comp.id];
+            const cx = def.width / 2;
+            const cy = def.height / 2;
+            return (
+              <g
+                key={comp.id}
+                transform={`translate(${comp.x}, ${comp.y}) rotate(${comp.rotation}, ${cx}, ${cy})`}
+                onPointerDown={(e) => handleComponentPointerDown(e, comp)}
+                className={activeTool === 'wire' ? 'cursor-crosshair' : 'cursor-move'}
+              >
+                {/* Selection outline */}
+                {selected && (
+                  <rect
+                    x="-5"
+                    y="-5"
+                    width={def.width + 10}
+                    height={def.height + 10}
+                    rx="6"
+                    fill="none"
+                    stroke="#0f766e"
+                    strokeWidth="1.5"
+                    strokeDasharray="4 3"
+                    className="pointer-events-none"
+                  />
+                )}
+
+                <ComponentSvg
+                  component={comp}
+                  simState={simState}
+                  isSimulating={isSimulating}
+                  onInteractiveClick={() => handleInteractiveToggle(comp)}
+                />
+
+                {/* Pins */}
+                {def.pins.map((pin) => {
+                  const isStart =
+                    pendingWireFrom?.componentId === comp.id &&
+                    pendingWireFrom?.pinId === pin.id;
+                  const isHovered =
+                    hoveredPin?.componentId === comp.id &&
+                    hoveredPin?.pinId === pin.id;
+                  const radius = comp.type === 'breadboard' ? (isHovered || isStart ? 4.5 : 3) : (isHovered || isStart ? 5.5 : 3.8);
+                  return (
+                    <circle
+                      key={pin.id}
+                      cx={pin.x}
+                      cy={pin.y}
+                      r={radius}
+                      fill={isStart ? '#d97706' : isHovered ? '#0f766e' : comp.type === 'breadboard' ? 'transparent' : '#ffffff'}
+                      stroke={isStart ? '#b45309' : isHovered ? '#0f766e' : comp.type === 'breadboard' ? 'transparent' : '#334155'}
+                      strokeWidth="1.5"
+                      className="cursor-crosshair"
+                      onMouseEnter={() =>
+                        setHoveredPin({ componentId: comp.id, pinId: pin.id, label: `${comp.label}.${pin.label}` })
+                      }
+                      onMouseLeave={() => setHoveredPin(null)}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => handlePinClick(e, comp.id, pin.id)}
+                    />
+                  );
+                })}
+              </g>
+            );
+          })}
+        </g>
+      </svg>
+
+      {/* Subtle status pill (bottom-left) */}
+      <div className="absolute bottom-3 left-3 flex items-center gap-1.5 bg-white border border-slate-200 rounded-md px-2 py-1 text-[11px] text-slate-600 select-none">
+        <span
+          className={`w-2 h-2 rounded-full ${isSimulating ? 'bg-teal-600' : 'bg-slate-300'}`}
+        />
+        <span className="font-medium">
+          {isSimulating ? `Running · ${simulation.time.toFixed(1)}s` : 'Stopped'}
+        </span>
+        {hoveredPin && (
+          <>
+            <span className="text-slate-300">|</span>
+            <span className="font-mono text-teal-800">{hoveredPin.label}</span>
+          </>
+        )}
+        {pendingWireFrom && (
+          <>
+            <span className="text-slate-300">|</span>
+            <span className="text-amber-700 font-medium">Click target pin (Esc to cancel)</span>
+          </>
+        )}
+      </div>
+
+      {/* Zoom controls (bottom-right) */}
+      <div className="absolute bottom-3 right-3 flex items-center bg-white border border-slate-200 rounded-md overflow-hidden select-none">
+        <button
+          type="button"
+          onClick={() => setZoom(zoom - 0.15)}
+          title="Zoom out"
+          className="p-1.5 text-slate-600 hover:bg-slate-50 border-r border-slate-200"
+        >
+          <ZoomOut className="w-3.5 h-3.5" />
+        </button>
+        <span className="px-2 text-[11px] font-mono text-slate-700">
+          {Math.round(zoom * 100)}%
+        </span>
+        <button
+          type="button"
+          onClick={() => setZoom(zoom + 0.15)}
+          title="Zoom in"
+          className="p-1.5 text-slate-600 hover:bg-slate-50 border-l border-slate-200"
+        >
+          <ZoomIn className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setZoom(1);
+            setPan({ x: 40, y: 24 });
+          }}
+          title="Reset view"
+          className="p-1.5 text-slate-600 hover:bg-slate-50 border-l border-slate-200"
+        >
+          <Maximize2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+};
