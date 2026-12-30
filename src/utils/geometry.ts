@@ -1,5 +1,5 @@
 import { COMPONENT_CATALOG } from '../data/components';
-import { CircuitComponent, PinDefinition, Wire } from '../types/circuit';
+import { CircuitComponent, PinDefinition, Wire, WirePoint } from '../types/circuit';
 
 export const GRID_SIZE = 16;
 
@@ -60,6 +60,24 @@ export function buildOrthogonalWirePath(
     `Q ${midX} ${y2} ${midX + sx2 * r} ${y2}`,
     `L ${x2} ${y2}`,
   ].join(' ');
+}
+
+/**
+ * Generates a clean SVG path routing through explicit user-placed waypoints.
+ * Falls back to orthogonal routing when no waypoints exist.
+ */
+export function buildWaypointWirePath(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  waypoints?: WirePoint[],
+): string {
+  if (!waypoints || waypoints.length === 0) {
+    return buildOrthogonalWirePath(x1, y1, x2, y2);
+  }
+  const pts: WirePoint[] = [{ x: x1, y: y1 }, ...waypoints, { x: x2, y: y2 }];
+  return pts.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`).join(' ');
 }
 
 export function getWireEndpoints(

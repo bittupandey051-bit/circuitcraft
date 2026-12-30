@@ -3,7 +3,7 @@ import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
 import { COMPONENT_CATALOG } from '../data/components';
 import { useCircuitStore } from '../store/useCircuitStore';
 import { CircuitComponent, ComponentType } from '../types/circuit';
-import { buildOrthogonalWirePath, getPinWorldPosition, getWireEndpoints } from '../utils/geometry';
+import { buildWaypointWirePath, getPinWorldPosition, getWireEndpoints, snapToGrid } from '../utils/geometry';
 import { ComponentSvg } from './ComponentSvg';
 
 interface CircuitCanvasProps {
@@ -19,6 +19,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
   const activeTool = useCircuitStore((s) => s.activeTool);
   const wireColor = useCircuitStore((s) => s.wireColor);
   const pendingWireFrom = useCircuitStore((s) => s.pendingWireFrom);
+  const pendingWaypoints = useCircuitStore((s) => s.pendingWaypoints);
   const zoom = useCircuitStore((s) => s.zoom);
   const pan = useCircuitStore((s) => s.pan);
 
@@ -27,6 +28,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
   const selectComponent = useCircuitStore((s) => s.selectComponent);
   const selectWire = useCircuitStore((s) => s.selectWire);
   const startWireFrom = useCircuitStore((s) => s.startWireFrom);
+  const addWireWaypoint = useCircuitStore((s) => s.addWireWaypoint);
   const completeWireTo = useCircuitStore((s) => s.completeWireTo);
   const cancelPendingWire = useCircuitStore((s) => s.cancelPendingWire);
   const updateComponentProp = useCircuitStore((s) => s.updateComponentProp);
@@ -65,10 +67,14 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
   };
 
   const handleCanvasPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (e.button === 1 || (e.button === 0 && e.target === svgRef.current)) {
+    if (e.button === 0 && e.target === svgRef.current && (activeTool === 'wire' || pendingWireFrom)) {
       if (pendingWireFrom) {
-        cancelPendingWire();
+        const pt = clientToWorld(e.clientX, e.clientY);
+        addWireWaypoint(pt.x, pt.y);
       }
+      return;
+    }
+    if (e.button === 1 || (e.button === 0 && e.target === svgRef.current)) {
       selectComponent(null);
       dragState.current = {
         mode: 'pan',
@@ -155,14 +161,16 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
     }
   };
 
-  // Pending wire preview coordinates
+  // Pending wire preview coordinates (routing through every placed waypoint)
   let pendingPreviewPath: string | null = null;
   if (pendingWireFrom && mouseWorld) {
     const fromComp = components.find((c) => c.id === pendingWireFrom.componentId);
     if (fromComp) {
       const p1 = getPinWorldPosition(fromComp, pendingWireFrom.pinId);
       if (p1) {
-        pendingPreviewPath = buildOrthogonalWirePath(p1.x, p1.y, mouseWorld.x, mouseWorld.y);
+        const endX = snapToGrid(mouseWorld.x);
+        const endY = snapToGrid(mouseWorld.y);
+        pendingPreviewPath = buildWaypointWirePath(p1.x, p1.y, endX, endY, pendingWaypoints);
       }
     }
   }
@@ -173,6 +181,12 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
       onDragOver={(e) => e.preventDefault()}
       onDrop={handleDrop}
       onWheel={handleWheel}
+      onContextMenu={(e) => {
+        if (pendingWireFrom) {
+          e.preventDefault();
+          cancelPendingWire();
+        }
+      }}
       className="relative flex-1 h-full bg-white canvas-grid overflow-hidden"
     >
       <svg
@@ -187,7 +201,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
           {wires.map((wire) => {
             const pts = getWireEndpoints(wire, components);
             if (!pts) return null;
-            const path = buildOrthogonalWirePath(pts.x1, pts.y1, pts.x2, pts.y2);
+            const path = buildWaypointWirePath(pts.x1, pts.y1, pts.x2, pts.y2, wire.waypoints);
             const selected = selection.wireId === wire.id;
             return (
               <g key={wire.id}>
@@ -218,15 +232,28 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
 
           {/* Pending wire preview */}
           {pendingPreviewPath && (
-            <path
-              d={pendingPreviewPath}
-              fill="none"
-              stroke={wireColor}
-              strokeWidth="2.4"
-              strokeDasharray="6 4"
-              strokeLinecap="round"
-              className="pointer-events-none"
-            />
+            <g className="pointer-events-none">
+              <path
+                d={pendingPreviewPath}
+                fill="none"
+                stroke={wireColor}
+                strokeWidth="2.4"
+                strokeDasharray="6 4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {pendingWaypoints.map((wp, i) => (
+                <circle
+                  key={`${wp.x}-${wp.y}-${i}`}
+                  cx={wp.x}
+                  cy={wp.y}
+                  r="3.8"
+                  fill="#ffffff"
+                  stroke={wireColor}
+                  strokeWidth="2"
+                />
+              ))}
+            </g>
           )}
 
           {/* Components layer */}
@@ -338,7 +365,9 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
         {pendingWireFrom && (
           <>
             <span className="text-slate-300">|</span>
-            <span className="text-amber-700 font-medium">Click target pin (Esc to cancel)</span>
+            <span className="text-amber-700 font-medium">
+              Click canvas for waypoint • pin to finish • Esc/Right-click cancel
+            </span>
           </>
         )}
       </div>

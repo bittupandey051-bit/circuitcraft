@@ -9,6 +9,7 @@ import {
   SelectionState,
   SimulationSnapshot,
   Wire,
+  WirePoint,
 } from '../types/circuit';
 import { snapToGrid } from '../utils/geometry';
 
@@ -31,6 +32,7 @@ interface CircuitStore {
   activeTool: 'select' | 'wire';
   wireColor: string;
   pendingWireFrom: { componentId: string; pinId: string } | null;
+  pendingWaypoints: WirePoint[];
   zoom: number;
   pan: { x: number; y: number };
   assistantOpen: boolean;
@@ -54,6 +56,7 @@ interface CircuitStore {
   setWireColor: (color: string) => void;
   updateSelectedWireColor: (color: string) => void;
   startWireFrom: (componentId: string, pinId: string) => void;
+  addWireWaypoint: (x: number, y: number) => void;
   completeWireTo: (componentId: string, pinId: string) => void;
   cancelPendingWire: () => void;
   undo: () => void;
@@ -182,6 +185,7 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
     activeTool: 'select',
     wireColor: '#0f766e',
     pendingWireFrom: null,
+    pendingWaypoints: [],
     zoom: 1,
     pan: { x: 40, y: 24 },
     assistantOpen: true,
@@ -310,7 +314,7 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
     },
 
     setActiveTool: (tool) => {
-      set({ activeTool: tool, pendingWireFrom: null });
+      set({ activeTool: tool, pendingWireFrom: null, pendingWaypoints: [] });
     },
 
     setWireColor: (color) => {
@@ -331,18 +335,27 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
     },
 
     startWireFrom: (componentId, pinId) => {
-      set({ pendingWireFrom: { componentId, pinId } });
+      set({ pendingWireFrom: { componentId, pinId }, pendingWaypoints: [] });
+    },
+
+    addWireWaypoint: (x, y) => {
+      const state = get();
+      if (!state.pendingWireFrom) return;
+      const snapped: WirePoint = { x: snapToGrid(x), y: snapToGrid(y) };
+      const last = state.pendingWaypoints[state.pendingWaypoints.length - 1];
+      if (last && last.x === snapped.x && last.y === snapped.y) return;
+      set({ pendingWaypoints: [...state.pendingWaypoints, snapped] });
     },
 
     completeWireTo: (componentId, pinId) => {
       const state = get();
       const from = state.pendingWireFrom;
       if (!from) {
-        set({ pendingWireFrom: { componentId, pinId } });
+        set({ pendingWireFrom: { componentId, pinId }, pendingWaypoints: [] });
         return;
       }
       if (from.componentId === componentId && from.pinId === pinId) {
-        set({ pendingWireFrom: null });
+        set({ pendingWireFrom: null, pendingWaypoints: [] });
         return;
       }
       const exists = state.wires.some(
@@ -357,7 +370,7 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
             w.from.pinId === pinId),
       );
       if (exists) {
-        set({ pendingWireFrom: null });
+        set({ pendingWireFrom: null, pendingWaypoints: [] });
         return;
       }
 
@@ -366,6 +379,7 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
         from,
         to: { componentId, pinId },
         color: state.wireColor,
+        waypoints: state.pendingWaypoints.length > 0 ? [...state.pendingWaypoints] : undefined,
       };
       const wires = [...state.wires, wire];
       set({
@@ -373,12 +387,13 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
         future: [],
         wires,
         pendingWireFrom: null,
+        pendingWaypoints: [],
         selection: { componentId: null, wireId: wire.id },
       });
       saveToStorage(state.projectName, state.components, wires);
     },
 
-    cancelPendingWire: () => set({ pendingWireFrom: null }),
+    cancelPendingWire: () => set({ pendingWireFrom: null, pendingWaypoints: [] }),
 
     undo: () => {
       const state = get();
