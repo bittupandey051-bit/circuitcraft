@@ -22,9 +22,10 @@ import {
 } from '../data/components';
 import { useCircuitStore } from '../store/useCircuitStore';
 import { ComponentCategory, ComponentType, WIRE_COLORS } from '../types/circuit';
+import { ComponentThumbnail } from './ComponentSvg';
 
 function CategoryIcon({ category }: { category: ComponentCategory }) {
-  const cls = 'w-3.5 h-3.5 text-slate-500';
+  const cls = 'w-3.5 h-3.5 text-slate-400';
   switch (category) {
     case 'sources':
       return <Battery className={cls} />;
@@ -89,16 +90,16 @@ export const ComponentPalette: React.FC = () => {
   };
 
   return (
-    <aside className="w-60 shrink-0 bg-slate-50 border-r border-slate-200 flex flex-col h-full select-none">
-      {/* Tool Switcher */}
-      <div className="p-2.5 border-b border-slate-200 bg-white space-y-2">
-        <div className="grid grid-cols-2 gap-1 p-0.5 bg-slate-100 rounded-md">
+    <aside className="w-[264px] shrink-0 bg-[#F8FAFC] border-r border-slate-200 flex flex-col h-full select-none">
+      {/* Tool Switcher + Wire Colors */}
+      <div className="p-3 border-b border-slate-200 bg-white space-y-2.5">
+        <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100/90 rounded-lg border border-slate-200/70">
           <button
             type="button"
             onClick={() => setActiveTool('select')}
-            className={`inline-flex items-center justify-center gap-1.5 py-1.5 rounded text-xs font-medium transition-colors ${
+            className={`inline-flex items-center justify-center gap-1.5 py-1.5 rounded-md text-xs font-medium transition-all ${
               activeTool === 'select'
-                ? 'bg-white text-slate-900 border border-slate-200'
+                ? 'bg-white text-slate-900 shadow-subtle border border-slate-200/80'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -108,9 +109,9 @@ export const ComponentPalette: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTool('wire')}
-            className={`inline-flex items-center justify-center gap-1.5 py-1.5 rounded text-xs font-medium transition-colors ${
+            className={`inline-flex items-center justify-center gap-1.5 py-1.5 rounded-md text-xs font-medium transition-all ${
               activeTool === 'wire'
-                ? 'bg-white text-teal-800 border border-teal-200'
+                ? 'bg-white text-teal-800 shadow-subtle border border-teal-200'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -119,7 +120,7 @@ export const ComponentPalette: React.FC = () => {
           </button>
         </div>
 
-        {/* Wire color picker */}
+        {/* Wire color swatches */}
         <div className="flex items-center justify-between px-0.5">
           <span className="text-[11px] font-medium text-slate-500">Wire Color</span>
           <div className="flex items-center gap-1.5">
@@ -129,10 +130,10 @@ export const ComponentPalette: React.FC = () => {
                 type="button"
                 title={c.name}
                 onClick={() => setWireColor(c.value)}
-                className={`w-4 h-4 rounded-full border transition-transform ${
+                className={`w-4 h-4 rounded-full border transition-all ${
                   wireColor === c.value
-                    ? 'scale-110 ring-2 ring-offset-1 ring-teal-600 border-white'
-                    : 'border-slate-300'
+                    ? 'scale-110 ring-2 ring-offset-1 ring-teal-600 border-white shadow-subtle'
+                    : 'border-slate-300/90 hover:scale-105'
                 }`}
                 style={{ backgroundColor: c.value }}
               />
@@ -142,7 +143,7 @@ export const ComponentPalette: React.FC = () => {
       </div>
 
       {/* Search */}
-      <div className="p-2.5 border-b border-slate-200 bg-slate-50">
+      <div className="px-3 py-2.5 border-b border-slate-200/80 bg-[#F8FAFC]">
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
           <input
@@ -150,13 +151,13 @@ export const ComponentPalette: React.FC = () => {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search components..."
-            className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-md outline-none focus:border-teal-600 text-slate-800 placeholder:text-slate-400"
+            className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg shadow-subtle outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/10 text-slate-800 placeholder:text-slate-400 transition-all"
           />
         </div>
       </div>
 
-      {/* Component List */}
-      <div className="flex-1 overflow-y-auto px-2 py-2 space-y-2">
+      {/* Realistic 2-column Visual Component Cards */}
+      <div className="flex-1 overflow-y-auto px-2.5 py-2.5 space-y-3">
         {CATEGORY_ORDER.map((category) => {
           const items = grouped[category];
           if (!items) return null;
@@ -168,21 +169,21 @@ export const ComponentPalette: React.FC = () => {
                 onClick={() =>
                   setCollapsed((prev) => ({ ...prev, [category]: !prev[category] }))
                 }
-                className="w-full flex items-center justify-between px-1.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 hover:text-slate-800"
+                className="w-full flex items-center justify-between px-1.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 hover:text-slate-800 transition-colors"
               >
                 <span className="inline-flex items-center gap-1.5">
                   <CategoryIcon category={category} />
                   {CATEGORY_LABELS[category]}
                 </span>
                 {isCollapsed ? (
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                 ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
                 )}
               </button>
 
               {!isCollapsed && (
-                <div className="grid grid-cols-2 gap-1.5 mt-1">
+                <div className="grid grid-cols-2 gap-2 mt-1.5">
                   {items.map((comp) => (
                     <button
                       key={comp.type}
@@ -190,14 +191,23 @@ export const ComponentPalette: React.FC = () => {
                       draggable
                       onDragStart={(e) => handleDragStart(e, comp.type)}
                       onClick={() => handleQuickAdd(comp.type)}
-                      title={`${comp.description} (Drag or click to add)`}
-                      className="flex flex-col items-start p-2 rounded-md bg-white border border-slate-200 hover:border-teal-600 hover:bg-teal-50/40 text-left transition-colors cursor-grab active:cursor-grabbing"
+                      title={`${comp.description} (${comp.pins.length} pins)`}
+                      className="group relative flex flex-col items-center justify-between p-2 rounded-lg bg-white border border-slate-200/90 hover:border-teal-600/70 hover:bg-teal-50/30 shadow-subtle hover:shadow-sm transition-all duration-150 cursor-grab active:cursor-grabbing active:scale-[0.98]"
                     >
-                      <span className="text-[11px] font-semibold text-slate-800 leading-tight">
-                        {comp.shortName}
+                      {/* Subtle hover-only pin count badge */}
+                      <span className="absolute top-1.5 right-1.5 text-[9px] font-mono font-medium text-slate-500 bg-slate-100 px-1 py-0.25 rounded opacity-0 group-hover:opacity-100 transition-opacity">
+                        {comp.pins.length}p
                       </span>
-                      <span className="text-[10px] text-slate-400 mt-0.5 leading-tight line-clamp-1">
-                        {comp.pins.length} pins
+
+                      <div className="w-full h-12 flex items-center justify-center">
+                        <ComponentThumbnail
+                          type={comp.type}
+                          className="w-full h-full max-w-[78px] max-h-[46px] transition-transform duration-150 group-hover:scale-105"
+                        />
+                      </div>
+
+                      <span className="mt-1 text-[10.5px] font-medium text-slate-700 group-hover:text-teal-900 leading-tight text-center truncate w-full">
+                        {comp.shortName}
                       </span>
                     </button>
                   ))}
@@ -208,8 +218,9 @@ export const ComponentPalette: React.FC = () => {
         })}
       </div>
 
-      <div className="px-3 py-2 border-t border-slate-200 bg-white text-[10px] text-slate-500">
-        Drag to canvas or click to add. Click pins to wire.
+      <div className="px-3 py-2 border-t border-slate-200 bg-white text-[10.5px] text-slate-500 flex items-center justify-between">
+        <span>Drag or click to place</span>
+        <span className="font-mono text-[10px] text-slate-400">W · Wire</span>
       </div>
     </aside>
   );

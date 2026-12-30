@@ -296,18 +296,20 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
         </g>
       </svg>
 
-      {/* Subtle status pill (bottom-left) */}
-      <div className="absolute bottom-3 left-3 flex items-center gap-1.5 bg-white border border-slate-200 rounded-md px-2 py-1 text-[11px] text-slate-600 select-none">
+      {/* Subtle glass-border simulation status pill (bottom-left) */}
+      <div className="absolute bottom-3.5 left-3.5 flex items-center gap-2 bg-white/90 backdrop-blur-sm border border-slate-200/90 shadow-pill rounded-full px-3 py-1.5 text-[11px] text-slate-700 select-none">
         <span
-          className={`w-2 h-2 rounded-full ${isSimulating ? 'bg-teal-600' : 'bg-slate-300'}`}
+          className={`w-2 h-2 rounded-full transition-colors ${
+            isSimulating ? 'bg-teal-600 ring-4 ring-teal-600/15' : 'bg-slate-300'
+          }`}
         />
-        <span className="font-medium">
-          {isSimulating ? `Running · ${simulation.time.toFixed(1)}s` : 'Stopped'}
+        <span className="font-semibold tracking-tight">
+          {isSimulating ? `Running • ${simulation.time.toFixed(1)}s` : 'Stopped'}
         </span>
         {hoveredPin && (
           <>
             <span className="text-slate-300">|</span>
-            <span className="font-mono text-teal-800">{hoveredPin.label}</span>
+            <span className="font-mono font-medium text-teal-800">{hoveredPin.label}</span>
           </>
         )}
         {pendingWireFrom && (
@@ -319,23 +321,23 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
       </div>
 
       {/* Zoom controls (bottom-right) */}
-      <div className="absolute bottom-3 right-3 flex items-center bg-white border border-slate-200 rounded-md overflow-hidden select-none">
+      <div className="absolute bottom-3.5 right-3.5 flex items-center bg-white/90 backdrop-blur-sm border border-slate-200/90 shadow-pill rounded-full overflow-hidden select-none">
         <button
           type="button"
           onClick={() => setZoom(zoom - 0.15)}
           title="Zoom out"
-          className="p-1.5 text-slate-600 hover:bg-slate-50 border-r border-slate-200"
+          className="px-2.5 py-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 border-r border-slate-200/80 transition-colors"
         >
           <ZoomOut className="w-3.5 h-3.5" />
         </button>
-        <span className="px-2 text-[11px] font-mono text-slate-700">
+        <span className="px-2.5 text-[11px] font-mono font-medium text-slate-700">
           {Math.round(zoom * 100)}%
         </span>
         <button
           type="button"
           onClick={() => setZoom(zoom + 0.15)}
           title="Zoom in"
-          className="p-1.5 text-slate-600 hover:bg-slate-50 border-l border-slate-200"
+          className="px-2.5 py-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 border-l border-slate-200/80 transition-colors"
         >
           <ZoomIn className="w-3.5 h-3.5" />
         </button>
@@ -346,7 +348,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
             setPan({ x: 40, y: 24 });
           }}
           title="Reset view"
-          className="p-1.5 text-slate-600 hover:bg-slate-50 border-l border-slate-200"
+          className="px-2.5 py-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 border-l border-slate-200/80 transition-colors"
         >
           <Maximize2 className="w-3.5 h-3.5" />
         </button>

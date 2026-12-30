@@ -75,14 +75,14 @@ export const TopBar: React.FC<TopBarProps> = ({ svgRef, onToggleScreenShare }) =
   };
 
   return (
-    <header className="h-12 shrink-0 bg-white border-b border-slate-200 px-3 flex items-center justify-between gap-3 select-none z-20">
+    <header className="h-[52px] shrink-0 bg-white border-b border-slate-200 px-3.5 flex items-center justify-between gap-3 select-none z-20 shadow-subtle">
       {/* Left: Brand + Editable project name */}
       <div className="flex items-center gap-2.5 min-w-0">
-        <div className="flex items-center gap-1.5 text-teal-700 font-semibold text-sm tracking-tight shrink-0">
-          <div className="w-7 h-7 rounded-md bg-teal-50 border border-teal-200 flex items-center justify-center">
+        <div className="flex items-center gap-2 text-teal-700 font-semibold text-sm tracking-tight shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-teal-50 border border-teal-200/80 flex items-center justify-center shadow-subtle">
             <Cpu className="w-4 h-4 text-teal-700" />
           </div>
-          <span className="hidden sm:inline text-slate-900">CircuitCraft</span>
+          <span className="hidden sm:inline text-slate-900 font-semibold">CircuitCraft</span>
         </div>
 
         <span className="text-slate-300">/</span>
@@ -100,7 +100,7 @@ export const TopBar: React.FC<TopBarProps> = ({ svgRef, onToggleScreenShare }) =
                 setEditingName(false);
               }
             }}
-            className="text-sm font-medium text-slate-900 bg-slate-50 border border-teal-500 rounded px-2 py-0.5 outline-none w-56"
+            className="text-sm font-medium text-slate-900 bg-slate-50 border border-teal-600 rounded-md px-2 py-0.5 outline-none w-56 ring-2 ring-teal-600/15"
             aria-label="Project name"
           />
         ) : (
@@ -108,7 +108,7 @@ export const TopBar: React.FC<TopBarProps> = ({ svgRef, onToggleScreenShare }) =
             type="button"
             onClick={() => setEditingName(true)}
             title="Click to rename project"
-            className="text-sm font-medium text-slate-800 hover:bg-slate-100 rounded px-2 py-1 truncate max-w-[220px] sm:max-w-[280px] transition-colors"
+            className="text-sm font-medium text-slate-800 hover:bg-slate-100 rounded-md px-2 py-1 truncate max-w-[220px] sm:max-w-[280px] transition-colors"
           >
             {projectName}
           </button>
@@ -120,7 +120,7 @@ export const TopBar: React.FC<TopBarProps> = ({ svgRef, onToggleScreenShare }) =
         <button
           type="button"
           onClick={toggleSimulation}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold border transition-colors ${
+          className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold border shadow-subtle transition-all active:scale-[0.98] ${
             isSimulating
               ? 'bg-amber-600 hover:bg-amber-700 text-white border-amber-700'
               : 'bg-teal-700 hover:bg-teal-800 text-white border-teal-800'
