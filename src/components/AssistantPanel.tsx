@@ -9,8 +9,17 @@ import {
   Monitor,
   MonitorOff,
   X,
+  Settings,
+  KeyRound,
+  Loader2,
 } from 'lucide-react';
 import { useCircuitStore } from '../store/useCircuitStore';
+import {
+  AiSettings,
+  callGeminiAssistant,
+  loadAiSettings,
+  saveAiSettings,
+} from '../utils/aiApiClient';
 import { generateLocalAssistantReply } from '../utils/assistantEngine';
 import { captureSvgAsPngDataUrl } from '../utils/export';
 
@@ -49,13 +58,39 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   const [pendingSnapshot, setPendingSnapshot] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [insertedId, setInsertedId] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [aiSettings, setAiSettings] = useState<AiSettings>(() => loadAiSettings());
+  const [draftKey, setDraftKey] = useState(() => loadAiSettings().apiKey);
+  const [draftModel, setDraftModel] = useState(() => loadAiSettings().model);
+
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, pendingSnapshot]);
+  }, [messages.length, pendingSnapshot, isLoading]);
 
   if (!assistantOpen) return null;
+
+  const hasApiKey = aiSettings.apiKey.trim().length > 0;
+
+  const handleSaveSettings = () => {
+    const next: AiSettings = {
+      apiKey: draftKey.trim(),
+      model: draftModel.trim() || 'gemini-2.5-flash',
+    };
+    setAiSettings(next);
+    saveAiSettings(next);
+    setSettingsOpen(false);
+  };
+
+  const handleClearKey = () => {
+    const next: AiSettings = { apiKey: '', model: draftModel.trim() || 'gemini-2.5-flash' };
+    setDraftKey('');
+    setAiSettings(next);
+    saveAiSettings(next);
+  };
 
   const handleCaptureSnapshot = async () => {
     if (isSharingScreen) {
@@ -70,20 +105,51 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   };
 
   const handleSend = async (overridePrompt?: string) => {
+    if (isLoading) return;
     const text = (overridePrompt ?? input).trim();
     if (!text && !pendingSnapshot) return;
 
     const snap = pendingSnapshot;
+    const finalPrompt = text || 'Analyze this circuit snapshot and generate ready-to-use Arduino/C++ code.';
+
     addMessage({
       role: 'user',
-      content: text || 'Analyze this circuit snapshot and generate code.',
+      content: finalPrompt,
       snapshotDataUrl: snap ?? undefined,
     });
     setInput('');
     setPendingSnapshot(null);
 
+    if (hasApiKey) {
+      setIsLoading(true);
+      try {
+        const reply = await callGeminiAssistant(
+          aiSettings,
+          finalPrompt,
+          components,
+          wires,
+          simulation,
+          snap,
+        );
+        addMessage({
+          role: 'assistant',
+          content: reply.content,
+          codeBlock: reply.codeBlock,
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Failed to reach Gemini API.';
+        addMessage({
+          role: 'assistant',
+          content: `API Error: ${message}\n\nCheck your API key in Settings or clear it to fall back to Local Mode.`,
+        });
+      } finally {
+        setIsLoading(false);
+      }
+      return;
+    }
+
     const reply = generateLocalAssistantReply(
-      text || 'code',
+      finalPrompt,
       components,
       wires,
       simulation,
@@ -118,20 +184,99 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   return (
     <aside className="w-[340px] shrink-0 bg-slate-50 border-l border-slate-200 flex flex-col h-full">
       {/* Header */}
-      <div className="h-10 px-3 bg-white border-b border-slate-200 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
-          <Code2 className="w-4 h-4 text-teal-700" />
-          <span>Circuit Assistant</span>
+      <div className="h-10 px-3 bg-white border-b border-slate-200 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 min-w-0">
+          <Code2 className="w-4 h-4 text-teal-700 shrink-0" />
+          <span className="truncate">Circuit Assistant</span>
+          <span
+            className={`text-[9.5px] font-medium px-1.5 py-0.5 rounded-full border shrink-0 ${
+              hasApiKey
+                ? 'bg-teal-50 text-teal-800 border-teal-200'
+                : 'bg-slate-100 text-slate-500 border-slate-200'
+            }`}
+          >
+            {hasApiKey ? 'Gemini AI' : 'Local'}
+          </span>
         </div>
-        <button
-          type="button"
-          onClick={clearMessages}
-          title="Clear conversation"
-          className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-        </button>
+        <div className="flex items-center gap-0.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setSettingsOpen((v) => !v)}
+            title="Configure Gemini API key"
+            className={`p-1 rounded transition-colors ${
+              settingsOpen
+                ? 'bg-teal-50 text-teal-800'
+                : 'text-slate-400 hover:text-slate-700'
+            }`}
+          >
+            <Settings className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={clearMessages}
+            title="Clear conversation"
+            className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
+
+      {/* Collapsible API Key Settings */}
+      {settingsOpen && (
+        <div className="p-3 bg-white border-b border-slate-200 space-y-2.5 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+              <KeyRound className="w-3.5 h-3.5 text-teal-700" />
+              Gemini API Settings
+            </span>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(false)}
+              className="p-0.5 text-slate-400 hover:text-slate-700"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <p className="text-[10.5px] text-slate-500 leading-snug">
+            Stored only in your browser&apos;s localStorage. Leave empty to use built-in Local Mode.
+          </p>
+          <div className="space-y-1.5">
+            <input
+              type="password"
+              value={draftKey}
+              onChange={(e) => setDraftKey(e.target.value)}
+              placeholder="Paste Gemini API key (AIza...)"
+              className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md outline-none focus:border-teal-600 font-mono text-slate-800"
+            />
+            <select
+              value={draftModel}
+              onChange={(e) => setDraftModel(e.target.value)}
+              className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md outline-none focus:border-teal-600 text-slate-800"
+            >
+              <option value="gemini-2.5-flash">gemini-2.5-flash (Recommended)</option>
+              <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+              <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+            </select>
+          </div>
+          <div className="flex items-center justify-between gap-2 pt-0.5">
+            <button
+              type="button"
+              onClick={handleClearKey}
+              className="text-[11px] font-medium text-slate-500 hover:text-red-600"
+            >
+              Clear key
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveSettings}
+              className="px-3 py-1 rounded-md bg-teal-700 text-white text-[11px] font-medium hover:bg-teal-800 transition-colors"
+            >
+              Save
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Live screen share preview */}
       {isSharingScreen && (
@@ -229,6 +374,13 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
             )}
           </div>
         ))}
+
+        {isLoading && (
+          <div className="flex items-center gap-2 text-xs text-slate-500 bg-white border border-slate-200 rounded-md px-3 py-2 w-fit">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-teal-700" />
+            <span>Thinking...</span>
+          </div>
+        )}
         <div ref={endRef} />
       </div>
 
@@ -238,8 +390,9 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
           <button
             key={q}
             type="button"
+            disabled={isLoading}
             onClick={() => void handleSend(q)}
-            className="text-[10px] font-medium px-2 py-1 rounded bg-slate-100 text-slate-700 hover:bg-teal-50 hover:text-teal-800 border border-slate-200 transition-colors"
+            className="text-[10px] font-medium px-2 py-1 rounded bg-slate-100 text-slate-700 hover:bg-teal-50 hover:text-teal-800 border border-slate-200 transition-colors disabled:opacity-50"
           >
             {q}
           </button>
@@ -294,14 +447,15 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                 void handleSend();
               }
             }}
-            placeholder="Ask for Arduino code or checks..."
+            placeholder={hasApiKey ? 'Ask Gemini AI anything...' : 'Ask for Arduino code or checks...'}
             className="flex-1 resize-none text-xs bg-slate-50 border border-slate-200 rounded-md px-2.5 py-2 outline-none focus:border-teal-600 text-slate-900 placeholder:text-slate-400"
           />
 
           <button
             type="button"
+            disabled={isLoading}
             onClick={() => void handleSend()}
-            className="p-2 rounded-md bg-teal-700 text-white hover:bg-teal-800 transition-colors"
+            className="p-2 rounded-md bg-teal-700 text-white hover:bg-teal-800 transition-colors disabled:opacity-50"
             title="Send message"
           >
             <Send className="w-4 h-4" />
