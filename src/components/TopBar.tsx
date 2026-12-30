@@ -12,6 +12,8 @@ import {
   PanelRightClose,
   Cpu,
   ChevronDown,
+  Code2,
+  X,
 } from 'lucide-react';
 import { PRESETS } from '../data/presets';
 import { useCircuitStore } from '../store/useCircuitStore';
@@ -37,11 +39,17 @@ export const TopBar: React.FC<TopBarProps> = ({ svgRef, onToggleScreenShare }) =
   const isSharingScreen = useCircuitStore((s) => s.isSharingScreen);
   const assistantOpen = useCircuitStore((s) => s.assistantOpen);
   const toggleAssistant = useCircuitStore((s) => s.toggleAssistant);
+  const updateComponentProp = useCircuitStore((s) => s.updateComponentProp);
+  const addComponent = useCircuitStore((s) => s.addComponent);
 
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(projectName);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [resetMenuOpen, setResetMenuOpen] = useState(false);
+  const [codeModalOpen, setCodeModalOpen] = useState(false);
+  const activeArduino = components.find(
+    (c) => c.type === 'arduino_uno' || c.type === 'arduino_nano',
+  );
   const nameInputRef = useRef<HTMLInputElement>(null);
   const exportRef = useRef<HTMLDivElement>(null);
   const resetRef = useRef<HTMLDivElement>(null);
@@ -137,6 +145,16 @@ export const TopBar: React.FC<TopBarProps> = ({ svgRef, onToggleScreenShare }) =
               <span>Start Simulation</span>
             </>
           )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCodeModalOpen(true)}
+          title="Open Arduino / C++ Code Editor"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-700 hover:text-teal-800 hover:bg-teal-50/60 border border-slate-200 hover:border-teal-300 shadow-subtle transition-all active:scale-[0.98]"
+        >
+          <Code2 className="w-3.5 h-3.5 text-teal-700" />
+          <span>Code</span>
         </button>
       </div>
 
@@ -286,6 +304,64 @@ export const TopBar: React.FC<TopBarProps> = ({ svgRef, onToggleScreenShare }) =
           )}
         </button>
       </div>
+
+      {/* Code Editor Modal */}
+      {codeModalOpen && (
+        <div className="fixed inset-0 bg-slate-900/20 flex items-center justify-center z-50 p-4">
+          <div className="w-full max-w-xl bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden flex flex-col max-h-[82vh]">
+            <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                <Code2 className="w-4 h-4 text-teal-700" />
+                <span>
+                  Code{activeArduino ? ` — ${activeArduino.label} (${activeArduino.type === 'arduino_nano' ? 'Nano' : 'Uno R3'})` : ''}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCodeModalOpen(false)}
+                className="p-1 text-slate-500 hover:text-slate-900 rounded"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {activeArduino ? (
+              <>
+                <textarea
+                  value={String(activeArduino.props.code ?? '')}
+                  onChange={(e) => updateComponentProp(activeArduino.id, 'code', e.target.value)}
+                  spellCheck={false}
+                  className="flex-1 min-h-[300px] p-3 font-mono text-xs text-slate-800 bg-white outline-none resize-none leading-relaxed"
+                />
+                <div className="px-4 py-2 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-[11px] text-slate-500">
+                  <span>Supports pinMode, digitalWrite, digitalRead, analogRead, analogWrite, delay.</span>
+                  <button
+                    type="button"
+                    onClick={() => setCodeModalOpen(false)}
+                    className="px-3 py-1 rounded bg-teal-700 text-white font-medium hover:bg-teal-800"
+                  >
+                    Done
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="p-6 text-center space-y-3">
+                <p className="text-xs text-slate-600">
+                  No Arduino board on the canvas yet. Add one to edit and run Arduino/C++ code.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => addComponent('arduino_uno', 260, 220)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-teal-700 text-white text-xs font-medium hover:bg-teal-800"
+                >
+                  <Cpu className="w-3.5 h-3.5" />
+                  Add Arduino Uno
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </header>
   );
 };
