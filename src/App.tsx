@@ -7,6 +7,7 @@ import { TopBar } from './components/TopBar';
 import { createTransientMemory, simulateCircuit } from './simulation/solver';
 import { useCircuitStore } from './store/useCircuitStore';
 import { setBuzzerTone } from './utils/sound';
+import { saveProjectToDisk } from './utils/fileSystem';
 
 export function App() {
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -40,6 +41,14 @@ export function App() {
       ) {
         e.preventDefault();
         store.redo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void saveProjectToDisk({
+          name: store.projectName,
+          components: store.components,
+          wires: store.wires,
+          updatedAt: Date.now(),
+        });
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         store.deleteSelected();
       } else if (e.key === 'Escape') {
