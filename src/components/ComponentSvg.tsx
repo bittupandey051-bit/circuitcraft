@@ -354,7 +354,15 @@ export const ComponentSvg: React.FC<ComponentSvgProps> = ({
     case 'switch_slide': {
       const closed = Boolean(component.props.closed);
       return (
-        <g onClick={(e) => { e.stopPropagation(); onInteractiveClick?.(); }} className="cursor-pointer">
+        <g
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onInteractiveClick?.();
+          }}
+          className="cursor-pointer"
+        >
+          <rect x="0" y="-4" width="64" height="40" fill="transparent" />
           <defs>
             <linearGradient id={`swFrame-${gid}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#e2e8f0" />
@@ -395,7 +403,15 @@ export const ComponentSvg: React.FC<ComponentSvgProps> = ({
     case 'push_button': {
       const pressed = Boolean(component.props.pressed);
       return (
-        <g onClick={(e) => { e.stopPropagation(); onInteractiveClick?.(); }} className="cursor-pointer">
+        <g
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onInteractiveClick?.();
+          }}
+          className="cursor-pointer"
+        >
+          <rect x="0" y="0" width="48" height="48" fill="transparent" />
           <defs>
             <radialGradient id={`btnCap-${gid}`} cx="38%" cy="35%" r="65%">
               <stop offset="0%" stopColor={pressed ? '#14b8a6' : '#475569'} />

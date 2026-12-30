@@ -56,6 +56,7 @@ export const ComponentPalette: React.FC = () => {
   const wireColor = useCircuitStore((s) => s.wireColor);
   const setWireColor = useCircuitStore((s) => s.setWireColor);
   const addComponent = useCircuitStore((s) => s.addComponent);
+  const isSimulating = useCircuitStore((s) => s.isSimulating);
   const pan = useCircuitStore((s) => s.pan);
   const zoom = useCircuitStore((s) => s.zoom);
 
@@ -221,7 +222,9 @@ export const ComponentPalette: React.FC = () => {
       </div>
 
       <div className="px-3 py-2 border-t border-slate-200 bg-white text-[10.5px] text-slate-500 flex items-center justify-between">
-        <span>Drag or click to place</span>
+        <span className={isSimulating ? 'text-amber-700 font-medium' : ''}>
+          {isSimulating ? 'Stop sim to edit circuit' : 'Drag or click to place'}
+        </span>
         <span className="font-mono text-[10px] text-slate-400">W · Wire</span>
       </div>
     </aside>

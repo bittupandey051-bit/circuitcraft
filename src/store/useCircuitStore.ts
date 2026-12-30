@@ -201,6 +201,17 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
     addComponent: (type, x, y) => {
       const def = COMPONENT_CATALOG[type];
       const state = get();
+      if (state.isSimulating) {
+        return {
+          id: '',
+          type,
+          label: '',
+          x: 0,
+          y: 0,
+          rotation: 0,
+          props: {},
+        };
+      }
       const comp: CircuitComponent = {
         id: makeId(type),
         type,
@@ -223,6 +234,7 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
 
     moveComponent: (id, x, y, commitHistory = false) => {
       const state = get();
+      if (state.isSimulating) return;
       const snappedX = snapToGrid(x);
       const snappedY = snapToGrid(y);
       const components = state.components.map((c) =>
@@ -240,7 +252,7 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
 
     rotateSelected: () => {
       const state = get();
-      if (!state.selection.componentId) return;
+      if (state.isSimulating || !state.selection.componentId) return;
       const components = state.components.map((c) =>
         c.id === state.selection.componentId
           ? { ...c, rotation: (c.rotation + 90) % 360 }
@@ -277,6 +289,7 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
 
     deleteComponent: (id) => {
       const state = get();
+      if (state.isSimulating) return;
       const components = state.components.filter((c) => c.id !== id);
       const wires = state.wires.filter(
         (w) => w.from.componentId !== id && w.to.componentId !== id,
@@ -295,6 +308,7 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
 
     deleteWire: (id) => {
       const state = get();
+      if (state.isSimulating) return;
       const wires = state.wires.filter((w) => w.id !== id);
       set({
         history: pushHistory(state),
@@ -471,7 +485,15 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
     },
 
     toggleSimulation: () => {
-      set((state) => ({ isSimulating: !state.isSimulating }));
+      set((state) => {
+        const nextRunning = !state.isSimulating;
+        return {
+          isSimulating: nextRunning,
+          pendingWireFrom: nextRunning ? null : state.pendingWireFrom,
+          pendingWaypoints: nextRunning ? [] : state.pendingWaypoints,
+          activeTool: nextRunning ? 'select' : state.activeTool,
+        };
+      });
     },
 
     setSimulationRunning: (running) => set({ isSimulating: running }),

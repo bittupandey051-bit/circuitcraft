@@ -307,7 +307,15 @@ export const ExtraComponentSvg: React.FC<ExtraSvgProps> = ({
     case 'sensor_pir': {
       const motion = Boolean(component.props.motion);
       return (
-        <g onClick={(e) => { e.stopPropagation(); onInteractiveClick?.(); }} className="cursor-pointer">
+        <g
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onInteractiveClick?.();
+          }}
+          className="cursor-pointer"
+        >
+          <rect x="0" y="0" width="72" height="58" fill="transparent" />
           <rect x="4" y="4" width="64" height="52" rx="6" fill="#0f766e" stroke="#115e59" strokeWidth="1.2" />
           <circle cx="36" cy="30" r="21" fill={motion ? '#fef08a' : '#f8fafc'} stroke="#cbd5e1" strokeWidth="1.2" />
           <circle cx="36" cy="30" r="14" fill="none" stroke="#94a3b8" strokeWidth="0.7" strokeDasharray="3 2" />
@@ -339,7 +347,15 @@ export const ExtraComponentSvg: React.FC<ExtraSvgProps> = ({
     case 'sensor_ir': {
       const active = Boolean(component.props.signalActive);
       return (
-        <g onClick={(e) => { e.stopPropagation(); onInteractiveClick?.(); }} className="cursor-pointer">
+        <g
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onInteractiveClick?.();
+          }}
+          className="cursor-pointer"
+        >
+          <rect x="0" y="0" width="60" height="44" fill="transparent" />
           <rect x="14.8" y="42" width="2.4" height="14" fill="#94a3b8" />
           <rect x="28.8" y="42" width="2.4" height="14" fill="#94a3b8" />
           <rect x="42.8" y="42" width="2.4" height="14" fill="#94a3b8" />

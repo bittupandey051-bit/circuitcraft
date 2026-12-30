@@ -60,6 +60,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
+    if (isSimulating) return;
     const type = e.dataTransfer.getData('application/circuitcraft-component') as ComponentType;
     if (!type || !COMPONENT_CATALOG[type]) return;
     const pt = clientToWorld(e.clientX, e.clientY);
@@ -67,7 +68,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
   };
 
   const handleCanvasPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (e.button === 0 && e.target === svgRef.current && (activeTool === 'wire' || pendingWireFrom)) {
+    if (!isSimulating && e.button === 0 && e.target === svgRef.current && (activeTool === 'wire' || pendingWireFrom)) {
       if (pendingWireFrom) {
         const pt = clientToWorld(e.clientX, e.clientY);
         addWireWaypoint(pt.x, pt.y);
@@ -92,6 +93,8 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
     if (activeTool === 'wire') return;
     e.stopPropagation();
     selectComponent(comp.id);
+    // Lock circuit geometry while simulation is running
+    if (isSimulating) return;
     dragState.current = {
       mode: 'component',
       componentId: comp.id,
@@ -142,6 +145,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
 
   const handlePinClick = (e: React.MouseEvent, componentId: string, pinId: string) => {
     e.stopPropagation();
+    if (isSimulating) return;
     if (!pendingWireFrom) {
       startWireFrom(componentId, pinId);
     } else {
@@ -356,6 +360,12 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
         <span className="font-semibold tracking-tight">
           {isSimulating ? `Running • ${simulation.time.toFixed(1)}s` : 'Stopped'}
         </span>
+        {isSimulating && (
+          <>
+            <span className="text-slate-300">|</span>
+            <span className="text-amber-700 font-medium">Circuit locked</span>
+          </>
+        )}
         {hoveredPin && (
           <>
             <span className="text-slate-300">|</span>

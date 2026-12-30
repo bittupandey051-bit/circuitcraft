@@ -202,6 +202,34 @@ export const PropertiesBar: React.FC = () => {
             </label>
           )}
 
+          {selectedComp.type === 'switch_slide' && (
+            <button
+              type="button"
+              onClick={() => updateComponentProp(selectedComp.id, 'closed', !Boolean(selectedComp.props.closed))}
+              className={`px-2 py-0.5 rounded font-semibold border transition-colors ${
+                Boolean(selectedComp.props.closed)
+                  ? 'bg-teal-700 text-white border-teal-800 hover:bg-teal-800'
+                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+              }`}
+            >
+              {Boolean(selectedComp.props.closed) ? 'Switch: ON' : 'Switch: OFF'}
+            </button>
+          )}
+
+          {selectedComp.type === 'push_button' && (
+            <button
+              type="button"
+              onClick={() => updateComponentProp(selectedComp.id, 'pressed', !Boolean(selectedComp.props.pressed))}
+              className={`px-2 py-0.5 rounded font-semibold border transition-colors ${
+                Boolean(selectedComp.props.pressed)
+                  ? 'bg-teal-700 text-white border-teal-800 hover:bg-teal-800'
+                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+              }`}
+            >
+              {Boolean(selectedComp.props.pressed) ? 'Pressed' : 'Press'}
+            </button>
+          )}
+
           {selectedComp.type === 'buzzer' && (
             <label className="inline-flex items-center gap-1.5 text-slate-600 cursor-pointer">
               <input
