@@ -175,6 +175,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
   };
 
   const handleInteractiveToggle = (comp: CircuitComponent) => {
+    if (!isSimulating) return;
     if (comp.type === 'switch_slide') {
       updateComponentProp(comp.id, 'closed', !Boolean(comp.props.closed));
     } else if (comp.type === 'push_button') {

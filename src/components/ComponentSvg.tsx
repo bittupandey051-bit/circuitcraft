@@ -355,12 +355,12 @@ export const ComponentSvg: React.FC<ComponentSvgProps> = ({
       const closed = Boolean(component.props.closed);
       return (
         <g
-          onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
+            if (!isSimulating) return;
             e.stopPropagation();
             onInteractiveClick?.();
           }}
-          className="cursor-pointer"
+          className={isSimulating ? 'cursor-pointer' : undefined}
         >
           <rect x="0" y="-4" width="64" height="40" fill="transparent" />
           <defs>
@@ -404,12 +404,12 @@ export const ComponentSvg: React.FC<ComponentSvgProps> = ({
       const pressed = Boolean(component.props.pressed);
       return (
         <g
-          onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
+            if (!isSimulating) return;
             e.stopPropagation();
             onInteractiveClick?.();
           }}
-          className="cursor-pointer"
+          className={isSimulating ? 'cursor-pointer' : undefined}
         >
           <rect x="0" y="0" width="48" height="48" fill="transparent" />
           <defs>

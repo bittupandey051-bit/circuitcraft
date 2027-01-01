@@ -489,12 +489,12 @@ export const ExtraComponentSvg: React.FC<ExtraSvgProps> = ({
       const motion = Boolean(component.props.motion);
       return (
         <g
-          onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
+            if (!isSimulating) return;
             e.stopPropagation();
             onInteractiveClick?.();
           }}
-          className="cursor-pointer"
+          className={isSimulating ? 'cursor-pointer' : undefined}
         >
           <rect x="0" y="0" width="72" height="58" fill="transparent" />
           <defs>
@@ -543,12 +543,12 @@ export const ExtraComponentSvg: React.FC<ExtraSvgProps> = ({
       const active = Boolean(component.props.signalActive);
       return (
         <g
-          onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
+            if (!isSimulating) return;
             e.stopPropagation();
             onInteractiveClick?.();
           }}
-          className="cursor-pointer"
+          className={isSimulating ? 'cursor-pointer' : undefined}
         >
           <rect x="0" y="0" width="60" height="44" fill="transparent" />
           <rect x="14.8" y="42" width="2.4" height="14" fill="#94a3b8" />
