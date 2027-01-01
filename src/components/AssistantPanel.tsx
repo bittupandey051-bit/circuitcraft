@@ -76,13 +76,20 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   const hasApiKey = aiSettings.apiKey.trim().length > 0;
 
   const handleSaveSettings = () => {
+    const trimmed = draftKey.trim();
     const next: AiSettings = {
-      apiKey: draftKey.trim(),
+      apiKey: trimmed,
       model: draftModel.trim() || 'gemini-2.5-flash',
     };
     setAiSettings(next);
     saveAiSettings(next);
     setSettingsOpen(false);
+    addMessage({
+      role: 'assistant',
+      content: trimmed
+        ? `Gemini AI active (${next.model}). Your API key is saved privately in this browser's localStorage.`
+        : 'API key cleared. Switched back to Local Mode.',
+    });
   };
 
   const handleClearKey = () => {
@@ -246,6 +253,12 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
               type="password"
               value={draftKey}
               onChange={(e) => setDraftKey(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleSaveSettings();
+                }
+              }}
               placeholder="Paste Gemini API key (AIza...)"
               className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md outline-none focus:border-teal-600 font-mono text-slate-800"
             />
@@ -259,7 +272,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
               <option value="gemini-2.5-pro">gemini-2.5-pro</option>
             </select>
           </div>
-          <div className="flex items-center justify-between gap-2 pt-0.5">
+          <div className="flex items-center justify-between gap-2 pt-1">
             <button
               type="button"
               onClick={handleClearKey}
@@ -270,9 +283,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
             <button
               type="button"
               onClick={handleSaveSettings}
-              className="px-3 py-1 rounded-md bg-teal-700 text-white text-[11px] font-medium hover:bg-teal-800 transition-colors"
+              className="inline-flex items-center gap-1 px-4 py-1.5 rounded-md bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 transition-colors"
             >
-              Save
+              <Check className="w-3.5 h-3.5" />
+              OK / Save
             </button>
           </div>
         </div>
