@@ -25,6 +25,7 @@ import { PRESETS } from '../data/presets';
 import { useCircuitStore } from '../store/useCircuitStore';
 import { downloadJsonProject, exportSvgFile } from '../utils/export';
 import { clearActiveFileHandle, openProjectFromDisk, saveProjectToDisk } from '../utils/fileSystem';
+import { unlockAudio } from '../utils/sound';
 
 interface TopBarProps {
   svgRef: React.RefObject<SVGSVGElement>;
@@ -183,7 +184,10 @@ export const TopBar: React.FC<TopBarProps> = ({ svgRef, onToggleScreenShare }) =
       <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={toggleSimulation}
+          onClick={() => {
+            unlockAudio();
+            toggleSimulation();
+          }}
           className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold border shadow-subtle transition-all active:scale-[0.98] ${
             isSimulating
               ? 'bg-amber-600 hover:bg-amber-700 text-white border-amber-700'

@@ -4,6 +4,7 @@ import { COMPONENT_CATALOG } from '../data/components';
 import { useCircuitStore } from '../store/useCircuitStore';
 import { CircuitComponent, ComponentType } from '../types/circuit';
 import { buildWaypointWirePath, getPinWorldPosition, getWireEndpoints, snapToGrid } from '../utils/geometry';
+import { unlockAudio } from '../utils/sound';
 import { ComponentSvg } from './ComponentSvg';
 
 interface CircuitCanvasProps {
@@ -154,6 +155,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
   };
 
   const handleCanvasPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    unlockAudio();
     if (!isSimulating && e.button === 0 && e.target === svgRef.current && (activeTool === 'wire' || pendingWireFrom)) {
       if (pendingWireFrom) {
         const pt = clientToWorld(e.clientX, e.clientY);

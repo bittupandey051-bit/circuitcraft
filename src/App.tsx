@@ -6,7 +6,7 @@ import { PropertiesBar } from './components/PropertiesBar';
 import { TopBar } from './components/TopBar';
 import { createTransientMemory, simulateCircuit } from './simulation/solver';
 import { useCircuitStore } from './store/useCircuitStore';
-import { setBuzzerTone, unlockAudio } from './utils/sound';
+import { setBuzzerTone, stopBuzzerTone, unlockAudio } from './utils/sound';
 import { saveProjectToDisk } from './utils/fileSystem';
 
 export function App() {
@@ -64,14 +64,26 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Real-time simulation loop
+  // Real-time simulation loop + buzzer diagnostics
   useEffect(() => {
     if (!isSimulating) {
-      setBuzzerTone(false);
+      stopBuzzerTone();
       return;
     }
 
-    unlockAudio();
+    const audioStatus = unlockAudio();
+    let audioWarningSent = false;
+    let silentBuzzerWarningSent = false;
+
+    const initialState = useCircuitStore.getState();
+    const hasBuzzer = initialState.components.some((c) => c.type === 'buzzer');
+    if (hasBuzzer && audioStatus === 'suspended') {
+      audioWarningSent = true;
+      initialState.addMessage({
+        role: 'assistant',
+        content: 'Buzzer Audio: browser AudioContext is suspended due to autoplay rules. Click anywhere on the canvas or interact with a switch to unlock sound.',
+      });
+    }
 
     let lastTs = performance.now();
     const timer = window.setInterval(() => {
@@ -98,12 +110,40 @@ export function App() {
           c.props.soundEnabled !== false &&
           Boolean(snapshot.componentStates[c.id]?.active),
       );
-      setBuzzerTone(Boolean(activeBuzzer), Number(activeBuzzer?.props.frequency ?? 880));
+
+      if (activeBuzzer) {
+        const freq = Number(activeBuzzer.props.frequency ?? 880);
+        const status = setBuzzerTone(true, freq, 'active');
+        if (status === 'suspended' && !audioWarningSent) {
+          audioWarningSent = true;
+          useCircuitStore.getState().addMessage({
+            role: 'assistant',
+            content: `${activeBuzzer.label} is energized, but browser AudioContext is suspended. Click the canvas once to enable sound playback.`,
+          });
+        }
+      } else {
+        stopBuzzerTone();
+        if (
+          !silentBuzzerWarningSent &&
+          simTimeRef.current > 1.2 &&
+          components.some((c) => c.type === 'buzzer' && c.props.soundEnabled !== false)
+        ) {
+          const buz = components.find((c) => c.type === 'buzzer' && c.props.soundEnabled !== false);
+          const vDrop = buz ? (snapshot.componentStates[buz.id]?.voltageDrop ?? 0) : 0;
+          if (buz && vDrop < 1.5) {
+            silentBuzzerWarningSent = true;
+            useCircuitStore.getState().addMessage({
+              role: 'assistant',
+              content: `${buz.label} diagnostic: voltage across buzzer is ${vDrop.toFixed(2)}V (< 1.5V threshold). Check that '+' connects to a powered/HIGH pin and '−' connects to GND.`,
+            });
+          }
+        }
+      }
     }, 50);
 
     return () => {
       window.clearInterval(timer);
-      setBuzzerTone(false);
+      stopBuzzerTone();
     };
   }, [isSimulating, setSimulationSnapshot]);
 

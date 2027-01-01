@@ -231,15 +231,29 @@ export const PropertiesBar: React.FC = () => {
           )}
 
           {selectedComp.type === 'buzzer' && (
-            <label className="inline-flex items-center gap-1.5 text-slate-600 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={selectedComp.props.soundEnabled !== false}
-                onChange={(e) => updateComponentProp(selectedComp.id, 'soundEnabled', e.target.checked)}
-                className="accent-teal-700"
-              />
-              <span>Audio</span>
-            </label>
+            <>
+              <label className="inline-flex items-center gap-1.5 text-slate-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={selectedComp.props.soundEnabled !== false}
+                  onChange={(e) => updateComponentProp(selectedComp.id, 'soundEnabled', e.target.checked)}
+                  className="accent-teal-700"
+                />
+                <span>Audio</span>
+              </label>
+              <label className="inline-flex items-center gap-1 text-slate-600">
+                <span>Hz</span>
+                <input
+                  type="number"
+                  step="20"
+                  min="120"
+                  max="4000"
+                  value={Number(selectedComp.props.frequency ?? 880)}
+                  onChange={(e) => updateComponentProp(selectedComp.id, 'frequency', Math.max(120, Math.min(4000, Number(e.target.value))))}
+                  className="w-16 px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono text-slate-900 outline-none focus:border-teal-600"
+                />
+              </label>
+            </>
           )}
 
           {(selectedComp.type === 'arduino_uno' || selectedComp.type === 'arduino_nano') && (
