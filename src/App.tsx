@@ -6,7 +6,7 @@ import { PropertiesBar } from './components/PropertiesBar';
 import { TopBar } from './components/TopBar';
 import { createTransientMemory, simulateCircuit } from './simulation/solver';
 import { useCircuitStore } from './store/useCircuitStore';
-import { setBuzzerTone, stopBuzzerTone, unlockAudio } from './utils/sound';
+import { getCurrentAudioGain, setBuzzerTone, stopBuzzerTone, unlockAudio } from './utils/sound';
 import { saveProjectToDisk } from './utils/fileSystem';
 
 export function App() {
@@ -74,6 +74,7 @@ export function App() {
     const audioStatus = unlockAudio();
     let audioWarningSent = false;
     let silentBuzzerWarningSent = false;
+    let debugLogged = false;
 
     const initialState = useCircuitStore.getState();
     const hasBuzzer = initialState.components.some((c) => c.type === 'buzzer');
@@ -112,8 +113,18 @@ export function App() {
       );
 
       if (activeBuzzer) {
-        const freq = Number(activeBuzzer.props.frequency ?? 880);
+        const freq = Number(activeBuzzer.props.frequency ?? 2200);
         const status = setBuzzerTone(true, freq, 'active');
+        if (!debugLogged) {
+          debugLogged = true;
+          const vBz = snapshot.componentStates[activeBuzzer.id]?.voltageDrop ?? 0;
+          console.log('[CircuitCraft Audio]', {
+            ctxState: status,
+            vBz: Number(vBz.toFixed(2)),
+            freq,
+            gain: getCurrentAudioGain(),
+          });
+        }
         if (status === 'suspended' && !audioWarningSent) {
           audioWarningSent = true;
           useCircuitStore.getState().addMessage({
@@ -122,7 +133,17 @@ export function App() {
           });
         }
       } else {
-        stopBuzzerTone();
+        stopBuzzerTone(false);
+        const firstBuz = components.find((c) => c.type === 'buzzer');
+        if (!debugLogged && firstBuz) {
+          debugLogged = true;
+          console.log('[CircuitCraft Audio]', {
+            ctxState: audioStatus,
+            vBz: Number((snapshot.componentStates[firstBuz.id]?.voltageDrop ?? 0).toFixed(2)),
+            freq: Number(firstBuz.props.frequency ?? 2200),
+            gain: 0,
+          });
+        }
         if (
           !silentBuzzerWarningSent &&
           simTimeRef.current > 1.2 &&
@@ -143,7 +164,7 @@ export function App() {
 
     return () => {
       window.clearInterval(timer);
-      stopBuzzerTone();
+      stopBuzzerTone(true);
     };
   }, [isSimulating, setSimulationSnapshot]);
 
