@@ -213,6 +213,11 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
       >
+        <defs>
+          <filter id="cc-comp-shadow" x="-20%" y="-20%" width="140%" height="145%">
+            <feDropShadow dx="0" dy="2" stdDeviation="2.2" floodColor="#0f172a" floodOpacity="0.14" />
+          </filter>
+        </defs>
         <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
           {/* Wires layer */}
           {wires.map((wire) => {
@@ -303,12 +308,14 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
                   />
                 )}
 
-                <ComponentSvg
-                  component={comp}
-                  simState={simState}
-                  isSimulating={isSimulating}
-                  onInteractiveClick={() => handleInteractiveToggle(comp)}
-                />
+                <g filter={comp.type === 'breadboard' || comp.type === 'breadboard_full' ? undefined : 'url(#cc-comp-shadow)'}>
+                  <ComponentSvg
+                    component={comp}
+                    simState={simState}
+                    isSimulating={isSimulating}
+                    onInteractiveClick={() => handleInteractiveToggle(comp)}
+                  />
+                </g>
 
                 {/* Pins & Crisp Readable Pin Labels */}
                 {def.pins.map((pin) => {
