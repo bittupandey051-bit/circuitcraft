@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ZoomIn, ZoomOut, Maximize2, Lock } from 'lucide-react';
+import { ZoomIn, ZoomOut, Maximize2, Lock, Flame, Cloud, Thermometer } from 'lucide-react';
 import { COMPONENT_CATALOG } from '../data/components';
 import { useCircuitStore } from '../store/useCircuitStore';
 import { CircuitComponent, ComponentType } from '../types/circuit';
@@ -100,7 +100,15 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
     selectComponent(comp.id);
     // Lock circuit geometry while simulation is running
     if (isSimulating) {
-      if (comp.type !== 'switch_slide' && comp.type !== 'push_button' && comp.type !== 'sensor_pir' && comp.type !== 'sensor_ir') {
+      const isInteractive =
+        comp.type === 'switch_slide' ||
+        comp.type === 'push_button' ||
+        comp.type === 'sensor_pir' ||
+        comp.type === 'sensor_ir' ||
+        comp.type === 'sensor_flame' ||
+        comp.type === 'sensor_mq2' ||
+        comp.type === 'sensor_tmp36';
+      if (!isInteractive) {
         showLockNotice('Simulation is running — stop simulation to move components.');
       }
       return;
@@ -443,6 +451,136 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
           })}
         </g>
       </svg>
+
+      {/* Interactive Environment-Control Popover for Flame / MQ-2 / Temperature Sensors */}
+      {isSimulating && selection.componentId && (() => {
+        const comp = components.find((c) => c.id === selection.componentId);
+        if (
+          !comp ||
+          (comp.type !== 'sensor_flame' && comp.type !== 'sensor_mq2' && comp.type !== 'sensor_tmp36')
+        ) {
+          return null;
+        }
+        const def = COMPONENT_CATALOG[comp.type];
+        const screenX = (comp.x + def.width / 2) * zoom + pan.x;
+        const screenY = comp.y * zoom + pan.y - 12;
+
+        return (
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            style={{
+              left: Math.max(120, Math.min((containerRef.current?.clientWidth ?? 900) - 120, screenX)),
+              top: Math.max(76, screenY),
+              transform: 'translate(-50%, -100%)',
+            }}
+            className="absolute z-30 w-56 bg-white border border-slate-200 rounded-lg px-3 py-2.5 shadow-pill select-none"
+          >
+            {comp.type === 'sensor_flame' && (() => {
+              const level = Number(comp.props.flameLevel ?? 0);
+              const doHigh = level >= Number(comp.props.threshold ?? 40);
+              const vAo = ((level / 100) * 5).toFixed(2);
+              return (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                      <Flame
+                        className="w-3.5 h-3.5 transition-colors"
+                        style={{ color: level === 0 ? '#94a3b8' : level < 40 ? '#f59e0b' : '#ef4444' }}
+                      />
+                      Flame Intensity
+                    </span>
+                    <span className="font-mono font-semibold text-slate-900">{level}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={level}
+                    onChange={(e) => updateComponentProp(comp.id, 'flameLevel', Number(e.target.value))}
+                    className="w-full h-1.5 rounded-lg appearance-none bg-slate-200 accent-orange-500 cursor-pointer"
+                  />
+                  <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
+                    <span>AO: {vAo}V</span>
+                    <span className={doHigh ? 'text-red-600 font-bold' : 'text-slate-500'}>
+                      DO: {doHigh ? 'HIGH' : 'LOW'}
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {comp.type === 'sensor_mq2' && (() => {
+              const ppm = Number(comp.props.gasPpm ?? 120);
+              const doHigh = ppm >= Number(comp.props.thresholdPpm ?? 400);
+              const vAo = Math.min(5, (ppm / 1000) * 5).toFixed(2);
+              return (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                      <Cloud
+                        className="w-3.5 h-3.5 transition-colors"
+                        style={{ color: ppm < 300 ? '#64748b' : ppm < 700 ? '#d97706' : '#dc2626' }}
+                      />
+                      Gas / Smoke
+                    </span>
+                    <span className="font-mono font-semibold text-slate-900">{ppm} PPM</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1200"
+                    step="10"
+                    value={ppm}
+                    onChange={(e) => updateComponentProp(comp.id, 'gasPpm', Number(e.target.value))}
+                    className="w-full h-1.5 rounded-lg appearance-none bg-slate-200 accent-teal-700 cursor-pointer"
+                  />
+                  <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
+                    <span>AO: {vAo}V</span>
+                    <span className={doHigh ? 'text-red-600 font-bold' : 'text-slate-500'}>
+                      DO: {doHigh ? 'HIGH' : 'LOW'}
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {comp.type === 'sensor_tmp36' && (() => {
+              const temp = Math.max(0, Math.min(120, Number(comp.props.temperature ?? 25)));
+              const vOut = Math.min(5, 0.5 + 0.01 * temp).toFixed(2);
+              return (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                      <Thermometer
+                        className="w-3.5 h-3.5 transition-colors"
+                        style={{ color: temp < 25 ? '#2563eb' : temp < 60 ? '#16a34a' : '#ef4444' }}
+                      />
+                      Temperature
+                    </span>
+                    <span className="font-mono font-semibold text-slate-900">{temp}°C</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="120"
+                    value={temp}
+                    onChange={(e) => updateComponentProp(comp.id, 'temperature', Number(e.target.value))}
+                    className="w-full h-1.5 rounded-lg appearance-none cursor-pointer"
+                    style={{
+                      background: 'linear-gradient(to right, #3b82f6, #22c55e, #f59e0b, #ef4444)',
+                    }}
+                  />
+                  <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
+                    <span>0°C</span>
+                    <span>VOUT: {vOut}V</span>
+                    <span>120°C</span>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        );
+      })()}
 
       {/* Lock reason toast when editing is attempted during simulation */}
       {lockNotice && (

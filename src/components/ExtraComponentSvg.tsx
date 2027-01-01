@@ -387,6 +387,104 @@ export const ExtraComponentSvg: React.FC<ExtraSvgProps> = ({
         </g>
       );
 
+    case 'sensor_flame': {
+      const level = Math.max(0, Math.min(100, Number(component.props.flameLevel ?? 0)));
+      const triggered = level >= Number(component.props.threshold ?? 40);
+      const scale = 0.45 + (level / 100) * 0.7;
+      const flameFill = level === 0 ? '#94a3b8' : level < 40 ? '#fbbf24' : level < 75 ? '#f97316' : '#ef4444';
+      return (
+        <g className="cursor-pointer">
+          <defs>
+            <linearGradient id={`flamePcb-${gid}`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#0284c7" />
+              <stop offset="100%" stopColor="#0c4a6e" />
+            </linearGradient>
+          </defs>
+          {/* Metallic header pins */}
+          <rect x="12.8" y="48" width="2.4" height="12" fill="#cbd5e1" />
+          <rect x="26.8" y="48" width="2.4" height="12" fill="#cbd5e1" />
+          <rect x="42.8" y="48" width="2.4" height="12" fill="#cbd5e1" />
+          <rect x="56.8" y="48" width="2.4" height="12" fill="#cbd5e1" />
+          {/* Blue module PCB */}
+          <rect x="4" y="14" width="64" height="36" rx="4" fill={`url(#flamePcb-${gid})`} stroke="#082f49" strokeWidth="1.2" />
+          <rect x="6" y="15.5" width="60" height="2.5" rx="1" fill="#38bdf8" opacity="0.28" />
+          {/* Dark IR flame diode sensor head */}
+          <rect x="26" y="2" width="20" height="16" rx="8" fill="#0f172a" stroke="#334155" strokeWidth="1" />
+          <ellipse cx="32" cy="8" rx="3" ry="2" fill="#ffffff" opacity="0.22" />
+          {/* Onboard sensitivity trimpot */}
+          <rect x="12" y="26" width="16" height="16" rx="2" fill="#0369a1" stroke="#e0f2fe" strokeWidth="0.7" />
+          <circle cx="20" cy="34" r="5" fill="#e2e8f0" />
+          <line x1="17" y1="34" x2="23" y2="34" stroke="#334155" strokeWidth="1.4" />
+          {/* Power & DO Trigger LEDs */}
+          <circle cx="52" cy="28" r="2.6" fill={isSimulating ? '#22c55e' : '#334155'} />
+          <circle cx="52" cy="38" r="2.6" fill={isSimulating && triggered ? '#ef4444' : '#334155'} />
+          {/* Subtle animated/scaled flame icon indicator */}
+          <g transform={`translate(36, 33) scale(${scale}) translate(-36, -33)`} opacity={level === 0 ? 0.35 : 0.95}>
+            <path
+              d="M 36 22 C 41 27, 43 32, 41 37 C 39 40, 33 40, 31 37 C 29 33, 31 28, 34 26 C 34 29, 36 30, 36 22 Z"
+              fill={flameFill}
+            />
+          </g>
+          <text x="36" y="47" textAnchor="middle" fontSize="5.8" fontWeight="700" fill="#e0f2fe" fontFamily="monospace">
+            {level}%
+          </text>
+        </g>
+      );
+    }
+
+    case 'sensor_mq2': {
+      const ppm = Math.max(0, Math.min(1200, Number(component.props.gasPpm ?? 120)));
+      const triggered = ppm >= Number(component.props.thresholdPpm ?? 400);
+      const smokeOpacity = Math.min(0.65, (ppm / 1200) * 0.65);
+      return (
+        <g className="cursor-pointer">
+          <defs>
+            <linearGradient id={`mqPcb-${gid}`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#0f766e" />
+              <stop offset="100%" stopColor="#134e4a" />
+            </linearGradient>
+            <radialGradient id={`mqMesh-${gid}`} cx="38%" cy="32%" r="70%">
+              <stop offset="0%" stopColor="#f8fafc" />
+              <stop offset="55%" stopColor="#94a3b8" />
+              <stop offset="100%" stopColor="#334155" />
+            </radialGradient>
+          </defs>
+          {/* Pins */}
+          <rect x="12.8" y="52" width="2.4" height="12" fill="#cbd5e1" />
+          <rect x="28.8" y="52" width="2.4" height="12" fill="#cbd5e1" />
+          <rect x="44.8" y="52" width="2.4" height="12" fill="#cbd5e1" />
+          <rect x="60.8" y="52" width="2.4" height="12" fill="#cbd5e1" />
+          {/* PCB */}
+          <rect x="4" y="14" width="68" height="40" rx="5" fill={`url(#mqPcb-${gid})`} stroke="#042f2e" strokeWidth="1.2" />
+          {/* Brushed metallic woven mesh cylinder */}
+          <circle cx="38" cy="28" r="17" fill={`url(#mqMesh-${gid})`} stroke="#334155" strokeWidth="1.3" />
+          <circle cx="38" cy="28" r="12.5" fill="#1e293b" />
+          <g stroke="#94a3b8" strokeWidth="0.6" opacity="0.7">
+            <line x1="27" y1="23" x2="49" y2="23" />
+            <line x1="26" y1="28" x2="50" y2="28" />
+            <line x1="27" y1="33" x2="49" y2="33" />
+            <line x1="33" y1="17" x2="33" y2="39" />
+            <line x1="38" y1="16" x2="38" y2="40" />
+            <line x1="43" y1="17" x2="43" y2="39" />
+          </g>
+          {/* Lightweight translucent smoke puffs thickening with PPM */}
+          {smokeOpacity > 0.04 && (
+            <g className="pointer-events-none">
+              <circle cx="26" cy="11" r={5 + (ppm / 1200) * 4} fill="#94a3b8" opacity={smokeOpacity} />
+              <circle cx="37" cy="7" r={6 + (ppm / 1200) * 5} fill="#cbd5e1" opacity={smokeOpacity * 0.9} />
+              <circle cx="49" cy="11" r={4.5 + (ppm / 1200) * 4} fill="#94a3b8" opacity={smokeOpacity * 0.85} />
+            </g>
+          )}
+          {/* Status LEDs */}
+          <circle cx="14" cy="44" r="2.6" fill={isSimulating ? '#22c55e' : '#334155'} />
+          <circle cx="62" cy="44" r="2.6" fill={isSimulating && triggered ? '#ef4444' : '#334155'} />
+          <text x="38" y="50.5" textAnchor="middle" fontSize="6" fontWeight="800" fill="#ccfbf1" fontFamily="monospace">
+            {Math.round(ppm)} PPM
+          </text>
+        </g>
+      );
+    }
+
     case 'sensor_pir': {
       const motion = Boolean(component.props.motion);
       return (

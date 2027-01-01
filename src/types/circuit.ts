@@ -61,6 +61,8 @@ export type ComponentType =
   | 'sensor_ldr'
   | 'sensor_ultrasonic'
   | 'sensor_tmp36'
+  | 'sensor_flame'
+  | 'sensor_mq2'
   | 'sensor_pir'
   | 'sensor_soil'
   | 'sensor_ir'

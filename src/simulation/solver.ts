@@ -403,13 +403,37 @@ export function simulateCircuit(
           break;
         }
         case 'sensor_tmp36': {
-          const temp = Number(comp.props.temperature ?? 25);
-          const vOut = Math.max(0, Math.min(2.0, 0.5 + 0.01 * temp));
+          const temp = Math.max(0, Math.min(120, Number(comp.props.temperature ?? 25)));
+          const vOut = Math.max(0, Math.min(5.0, 0.5 + 0.01 * temp));
           const nOut = getNode(comp.id, 'out');
           const nGnd = getNode(comp.id, 'gnd');
           if (nOut !== nGnd) {
             vsList.push({ id: `${comp.id}:out`, posNode: nOut, negNode: nGnd, voltage: vOut });
           }
+          break;
+        }
+        case 'sensor_flame': {
+          const level = Math.max(0, Math.min(100, Number(comp.props.flameLevel ?? 0)));
+          const thresh = Number(comp.props.threshold ?? 40);
+          const vAo = (level / 100) * 5;
+          const vDo = level >= thresh ? 5 : 0;
+          const nAo = getNode(comp.id, 'ao');
+          const nDo = getNode(comp.id, 'do');
+          const nGnd = getNode(comp.id, 'gnd');
+          if (nAo !== nGnd) vsList.push({ id: `${comp.id}:ao`, posNode: nAo, negNode: nGnd, voltage: vAo });
+          if (nDo !== nGnd) vsList.push({ id: `${comp.id}:do`, posNode: nDo, negNode: nGnd, voltage: vDo });
+          break;
+        }
+        case 'sensor_mq2': {
+          const ppm = Math.max(0, Math.min(1200, Number(comp.props.gasPpm ?? 120)));
+          const thresh = Number(comp.props.thresholdPpm ?? 400);
+          const vAo = Math.min(5, (ppm / 1000) * 5);
+          const vDo = ppm >= thresh ? 5 : 0;
+          const nAo = getNode(comp.id, 'ao');
+          const nDo = getNode(comp.id, 'do');
+          const nGnd = getNode(comp.id, 'gnd');
+          if (nAo !== nGnd) vsList.push({ id: `${comp.id}:ao`, posNode: nAo, negNode: nGnd, voltage: vAo });
+          if (nDo !== nGnd) vsList.push({ id: `${comp.id}:do`, posNode: nDo, negNode: nGnd, voltage: vDo });
           break;
         }
         case 'sensor_ultrasonic': {
