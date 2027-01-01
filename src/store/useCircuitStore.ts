@@ -12,6 +12,7 @@ import {
   WirePoint,
 } from '../types/circuit';
 import { snapToGrid } from '../utils/geometry';
+import { autoArrangeAllWires } from '../utils/autoRouter';
 
 const STORAGE_KEY = 'circuitcraft_project_v1';
 
@@ -75,6 +76,7 @@ interface CircuitStore {
   setIsSharingScreen: (sharing: boolean) => void;
   insertCodeIntoArduino: (code: string) => boolean;
   showLockNotice: (message?: string) => void;
+  autoArrangeWires: () => void;
 }
 
 function makeId(prefix: string): string {
@@ -548,7 +550,7 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
 
     insertCodeIntoArduino: (code) => {
       const state = get();
-      const uno = state.components.find((c) => c.type === 'arduino_uno');
+      const uno = state.components.find((c) => c.type === 'arduino_uno' || c.type === 'arduino_nano');
       if (!uno) return false;
       const components = state.components.map((c) =>
         c.id === uno.id ? { ...c, props: { ...c.props, code } } : c,
@@ -559,6 +561,24 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
       });
       saveToStorage(state.projectName, components, state.wires);
       return true;
+    },
+
+    autoArrangeWires: () => {
+      const state = get();
+      if (state.isSimulating) {
+        state.showLockNotice('Simulation is running — stop simulation to auto-arrange wires.');
+        return;
+      }
+      if (state.wires.length === 0) return;
+      const nextWires = autoArrangeAllWires(state.components, state.wires);
+      set({
+        history: pushHistory(state),
+        future: [],
+        wires: nextWires,
+        pendingWireFrom: null,
+        pendingWaypoints: [],
+      });
+      saveToStorage(state.projectName, state.components, nextWires);
     },
   };
 });

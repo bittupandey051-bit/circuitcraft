@@ -17,6 +17,7 @@ import {
   FolderOpen,
   FilePlus2,
   Save,
+  Wand2,
 } from 'lucide-react';
 import { PRESETS } from '../data/presets';
 import { useCircuitStore } from '../store/useCircuitStore';
@@ -46,6 +47,7 @@ export const TopBar: React.FC<TopBarProps> = ({ svgRef, onToggleScreenShare }) =
   const updateComponentProp = useCircuitStore((s) => s.updateComponentProp);
   const addComponent = useCircuitStore((s) => s.addComponent);
   const loadProject = useCircuitStore((s) => s.loadProject);
+  const autoArrangeWires = useCircuitStore((s) => s.autoArrangeWires);
 
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(projectName);
@@ -248,6 +250,18 @@ export const TopBar: React.FC<TopBarProps> = ({ svgRef, onToggleScreenShare }) =
         </button>
 
         <div className="w-px h-5 bg-slate-200 mx-1" />
+
+        {/* Auto-Arrange Wires */}
+        <button
+          type="button"
+          onClick={autoArrangeWires}
+          disabled={wires.length === 0}
+          title="Auto-arrange all wires cleanly around components (90° Manhattan routing)"
+          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium text-teal-800 bg-white hover:bg-teal-50/70 border border-slate-200 hover:border-teal-300 disabled:opacity-40 disabled:hover:bg-white transition-colors"
+        >
+          <Wand2 className="w-3.5 h-3.5 text-teal-700" />
+          <span className="hidden md:inline">Auto-Arrange</span>
+        </button>
 
         {/* Reset menu */}
         <div className="relative" ref={resetRef}>
