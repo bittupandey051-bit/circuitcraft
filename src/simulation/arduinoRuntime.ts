@@ -161,7 +161,10 @@ export function parseArduinoSketch(code: string): ParsedSketch {
       if (firstVar) inPin = firstVar;
     }
     if (inPin && allLoopOutputs.length > 0) {
-      const invert = /==\s*LOW|!\s*digitalRead|==\s*0\b/.test(loopBody);
+      // Only check the FIRST if(...) condition to avoid false-positive inversion from else-if branches
+      const firstIf = loopBody.match(/if\s*\(([^)]*)\)/);
+      const condText = firstIf ? firstIf[1] : loopBody;
+      const invert = /==\s*LOW|!\s*digitalRead|!\s*\w+\b|==\s*0\b/.test(condText);
       conditionalRule = {
         kind: 'digital',
         inputPin: inPin,
