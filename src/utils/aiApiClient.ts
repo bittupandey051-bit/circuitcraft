@@ -10,7 +10,7 @@ export interface AiSettings {
 
 export const DEFAULT_AI_SETTINGS: AiSettings = {
   apiKey: '',
-  model: 'gemini-2.5-flash',
+  model: 'gemini-3.5-flash-lite',
 };
 
 export function loadAiSettings(): AiSettings {
@@ -19,9 +19,12 @@ export function loadAiSettings(): AiSettings {
     const raw = window.localStorage.getItem(AI_SETTINGS_STORAGE_KEY);
     if (!raw) return DEFAULT_AI_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<AiSettings>;
+    const savedModel = typeof parsed.model === 'string' && parsed.model ? parsed.model : 'gemini-3.5-flash-lite';
+    // Automatically migrate retired gemini-2.5-flash default
+    const model = savedModel === 'gemini-2.5-flash' ? 'gemini-3.5-flash-lite' : savedModel;
     return {
       apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
-      model: typeof parsed.model === 'string' && parsed.model ? parsed.model : 'gemini-2.5-flash',
+      model,
     };
   } catch {
     return DEFAULT_AI_SETTINGS;
@@ -92,7 +95,7 @@ export async function callGeminiAssistant(
   snapshotDataUrl?: string | null,
 ): Promise<AssistantReply> {
   const apiKey = settings.apiKey.trim();
-  const model = settings.model.trim() || 'gemini-2.5-flash';
+  const model = settings.model.trim() || 'gemini-3.5-flash-lite';
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   const systemInstruction = [

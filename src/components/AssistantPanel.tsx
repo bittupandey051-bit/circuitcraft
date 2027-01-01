@@ -79,7 +79,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
     const trimmed = draftKey.trim();
     const next: AiSettings = {
       apiKey: trimmed,
-      model: draftModel.trim() || 'gemini-2.5-flash',
+      model: draftModel.trim() || 'gemini-3.5-flash-lite',
     };
     setAiSettings(next);
     saveAiSettings(next);
@@ -93,7 +93,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   };
 
   const handleClearKey = () => {
-    const next: AiSettings = { apiKey: '', model: draftModel.trim() || 'gemini-2.5-flash' };
+    const next: AiSettings = { apiKey: '', model: draftModel.trim() || 'gemini-3.5-flash-lite' };
     setDraftKey('');
     setAiSettings(next);
     saveAiSettings(next);
@@ -267,9 +267,9 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
               onChange={(e) => setDraftModel(e.target.value)}
               className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md outline-none focus:border-teal-600 text-slate-800"
             >
-              <option value="gemini-2.5-flash">gemini-2.5-flash (Recommended)</option>
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Recommended)</option>
+              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
               <option value="gemini-2.0-flash">gemini-2.0-flash</option>
-              <option value="gemini-2.5-pro">gemini-2.5-pro</option>
             </select>
           </div>
           <div className="flex items-center justify-between gap-2 pt-1">
