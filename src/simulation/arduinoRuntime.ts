@@ -12,59 +12,79 @@ interface ParsedStep {
   durationMs?: number;
 }
 
-interface ParsedSketch {
-  constants: Record<string, number>;
-  pinModes: Record<string, 'INPUT' | 'OUTPUT' | 'INPUT_PULLUP'>;
-  steps: ParsedStep[];
-  conditionalCopy?: {
-    inputPin: string;
-    outputPin: string;
-    invert: boolean;
-  };
-  analogThreshold?: {
-    analogPin: string;
-    outputPin: string;
-    threshold: number;
-    greaterThan: boolean;
-  };
+interface ConditionalRule {
+  kind: 'digital' | 'analog';
+  inputPin: string;
+  outputPins: string[];
+  invert: boolean;
+  threshold?: number;
+  greaterThan?: boolean;
 }
 
-function normalizePin(raw: string, constants: Record<string, number>): string | null {
+interface ParsedSketch {
+  constants: Record<string, string | number>;
+  pinModes: Record<string, 'INPUT' | 'OUTPUT' | 'INPUT_PULLUP'>;
+  steps: ParsedStep[];
+  conditionalRule?: ConditionalRule;
+}
+
+function normalizePin(raw: string, constants: Record<string, string | number>): string | null {
   const cleaned = raw.trim();
   if (/^A[0-5]$/i.test(cleaned)) return cleaned.toUpperCase();
   if (/^D\d+$/i.test(cleaned)) return cleaned.toUpperCase();
   if (cleaned === 'LED_BUILTIN') return 'D13';
   if (/^\d+$/.test(cleaned)) return `D${cleaned}`;
-  if (constants[cleaned] !== undefined) return `D${constants[cleaned]}`;
+  if (constants[cleaned] !== undefined) {
+    const val = String(constants[cleaned]).trim();
+    if (/^A[0-5]$/i.test(val)) return val.toUpperCase();
+    if (/^D\d+$/i.test(val)) return val.toUpperCase();
+    if (/^\d+$/.test(val)) return `D${val}`;
+  }
   return null;
 }
 
-function evalValue(raw: string, constants: Record<string, number>): number {
+function evalValue(raw: string, constants: Record<string, string | number>): number {
   const v = raw.trim().toUpperCase();
   if (v === 'HIGH' || v === 'TRUE') return 5;
   if (v === 'LOW' || v === 'FALSE') return 0;
-  if (constants[raw.trim()] !== undefined) return constants[raw.trim()];
+  if (constants[raw.trim()] !== undefined) {
+    const num = Number(constants[raw.trim()]);
+    return Number.isFinite(num) ? num : 0;
+  }
   const num = Number(raw.trim());
   return Number.isFinite(num) ? num : 0;
 }
 
+function collectOutputPins(block: string, constants: Record<string, string | number>): string[] {
+  const found = new Set<string>();
+  for (const m of block.matchAll(/(?:digitalWrite|analogWrite|tone|noTone)\s*\(\s*([^,)]+)/g)) {
+    const pin = normalizePin(m[1], constants);
+    if (pin) found.add(pin);
+  }
+  return Array.from(found);
+}
+
 export function parseArduinoSketch(code: string): ParsedSketch {
-  const constants: Record<string, number> = {
+  const constants: Record<string, string | number> = {
     LED_BUILTIN: 13,
   };
   const pinModes: Record<string, 'INPUT' | 'OUTPUT' | 'INPUT_PULLUP'> = {};
   const steps: ParsedStep[] = [];
 
-  // Strip single-line comments
-  const cleanCode = code.replace(/\/\/.*$/gm, '');
+  // Strip block and single-line comments
+  const cleanCode = code
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '');
 
-  // Extract #define NAME value
-  for (const m of cleanCode.matchAll(/#define\s+(\w+)\s+(\d+)/g)) {
-    constants[m[1]] = Number(m[2]);
+  // Extract #define NAME value (supports digits AND A0-A5)
+  for (const m of cleanCode.matchAll(/#define\s+(\w+)\s+(A[0-5]|\d+)/gi)) {
+    const v = m[2];
+    constants[m[1]] = /^\d+$/.test(v) ? Number(v) : v.toUpperCase();
   }
-  // Extract const int name = value;
-  for (const m of cleanCode.matchAll(/(?:const\s+)?int\s+(\w+)\s*=\s*(\d+)\s*;/g)) {
-    constants[m[1]] = Number(m[2]);
+  // Extract const int name = value; (supports digits AND A0-A5)
+  for (const m of cleanCode.matchAll(/(?:const\s+)?(?:int|byte)\s+(\w+)\s*=\s*(A[0-5]|\d+)\s*;/gi)) {
+    const v = m[2];
+    constants[m[1]] = /^\d+$/.test(v) ? Number(v) : v.toUpperCase();
   }
 
   // Extract pinMode(pin, mode)
@@ -81,74 +101,105 @@ export function parseArduinoSketch(code: string): ParsedSketch {
   const loopMatch = cleanCode.match(/void\s+loop\s*\(\s*\)\s*\{([\s\S]*)\}/);
   const loopBody = loopMatch ? loopMatch[1] : cleanCode;
 
-  // Check simple digitalRead -> digitalWrite pattern
-  let conditionalCopy: ParsedSketch['conditionalCopy'];
-  const drMatch = loopBody.match(/digitalRead\s*\(\s*([^)]+)\s*\)/);
-  if (drMatch) {
-    const inPin = normalizePin(drMatch[1], constants);
-    const dwMatch = loopBody.match(/digitalWrite\s*\(\s*([^,]+)\s*,\s*(\w+)\s*\)/);
-    if (inPin && dwMatch) {
-      const outPin = normalizePin(dwMatch[1], constants);
-      if (outPin) {
-        const invert = /==\s*LOW|!\s*digitalRead/.test(loopBody);
-        conditionalCopy = { inputPin: inPin, outputPin: outPin, invert };
+  // Map variables assigned from analogRead/digitalRead: e.g. int val = analogRead(A0);
+  const analogVars: Record<string, string> = {};
+  const digitalVars: Record<string, string> = {};
+  for (const m of loopBody.matchAll(/(?:int|bool|float|long)?\s*(\w+)\s*=\s*analogRead\s*\(\s*([^)]+)\s*\)/g)) {
+    const pin = normalizePin(m[2], constants);
+    if (pin) analogVars[m[1]] = pin;
+  }
+  for (const m of loopBody.matchAll(/(?:int|bool)?\s*(\w+)\s*=\s*digitalRead\s*\(\s*([^)]+)\s*\)/g)) {
+    const pin = normalizePin(m[2], constants);
+    if (pin) digitalVars[m[1]] = pin;
+  }
+
+  let conditionalRule: ConditionalRule | undefined;
+
+  // Collect ALL output pins used inside loop() (handles LED + Buzzer together!)
+  const allLoopOutputs = collectOutputPins(loopBody, constants);
+
+  // 1) Check inline analogRead(pin) > / < threshold
+  const inlineAr = loopBody.match(/analogRead\s*\(\s*([^)]+)\s*\)\s*([<>]=?)\s*(\d+)/);
+  if (inlineAr) {
+    const aPin = normalizePin(inlineAr[1], constants);
+    if (aPin && allLoopOutputs.length > 0) {
+      conditionalRule = {
+        kind: 'analog',
+        inputPin: aPin,
+        outputPins: allLoopOutputs,
+        invert: false,
+        threshold: Number(inlineAr[3]),
+        greaterThan: inlineAr[2].startsWith('>'),
+      };
+    }
+  }
+
+  // 2) Check variable-based analogRead: if (val > 500)
+  if (!conditionalRule) {
+    for (const [varName, aPin] of Object.entries(analogVars)) {
+      const cmp = loopBody.match(new RegExp(`if\\s*\\([^)]*\\b${varName}\\b\\s*([<>]=?)\\s*(\\d+)`));
+      if (cmp && allLoopOutputs.length > 0) {
+        conditionalRule = {
+          kind: 'analog',
+          inputPin: aPin,
+          outputPins: allLoopOutputs,
+          invert: false,
+          threshold: Number(cmp[2]),
+          greaterThan: cmp[1].startsWith('>'),
+        };
+        break;
       }
     }
   }
 
-  // Check simple analogRead threshold pattern
-  let analogThreshold: ParsedSketch['analogThreshold'];
-  const arMatch = loopBody.match(/analogRead\s*\(\s*([^)]+)\s*\)\s*([<>]=?)\s*(\d+)/);
-  if (arMatch) {
-    const aPin = normalizePin(arMatch[1], constants);
-    const dwMatch = loopBody.match(/digitalWrite\s*\(\s*([^,]+)\s*,/);
-    if (aPin && dwMatch) {
-      const outPin = normalizePin(dwMatch[1], constants);
-      if (outPin) {
-        analogThreshold = {
-          analogPin: aPin,
-          outputPin: outPin,
-          threshold: Number(arMatch[3]),
-          greaterThan: arMatch[2].startsWith('>'),
-        };
-      }
+  // 3) Check digitalRead(pin) (inline OR via variable)
+  if (!conditionalRule) {
+    const drMatch = loopBody.match(/digitalRead\s*\(\s*([^)]+)\s*\)/);
+    let inPin = drMatch ? normalizePin(drMatch[1], constants) : null;
+    if (!inPin) {
+      const firstVar = Object.values(digitalVars)[0];
+      if (firstVar) inPin = firstVar;
+    }
+    if (inPin && allLoopOutputs.length > 0) {
+      const invert = /==\s*LOW|!\s*digitalRead|==\s*0\b/.test(loopBody);
+      conditionalRule = {
+        kind: 'digital',
+        inputPin: inPin,
+        outputPins: allLoopOutputs,
+        invert,
+      };
     }
   }
 
   // Sequential step extraction for blink / tone / PWM demos
-  const statementRegex = /(digitalWrite|analogWrite|delay)\s*\(([^)]*)\)/g;
+  const statementRegex = /(digitalWrite|analogWrite|tone|noTone|delay)\s*\(([^)]*)\)/g;
   for (const m of loopBody.matchAll(statementRegex)) {
     const fn = m[1];
     const args = m[2].split(',').map((s) => s.trim());
     if (fn === 'digitalWrite' && args.length >= 2) {
       const pin = normalizePin(args[0], constants);
       if (pin) {
-        steps.push({
-          kind: 'digitalWrite',
-          pin,
-          value: evalValue(args[1], constants),
-        });
+        steps.push({ kind: 'digitalWrite', pin, value: evalValue(args[1], constants) });
       }
     } else if (fn === 'analogWrite' && args.length >= 2) {
       const pin = normalizePin(args[0], constants);
       if (pin) {
         const duty = Math.max(0, Math.min(255, evalValue(args[1], constants)));
-        steps.push({
-          kind: 'analogWrite',
-          pin,
-          value: (duty / 255) * 5,
-        });
+        steps.push({ kind: 'analogWrite', pin, value: (duty / 255) * 5 });
       }
+    } else if (fn === 'tone' && args.length >= 1) {
+      const pin = normalizePin(args[0], constants);
+      if (pin) steps.push({ kind: 'digitalWrite', pin, value: 5 });
+    } else if (fn === 'noTone' && args.length >= 1) {
+      const pin = normalizePin(args[0], constants);
+      if (pin) steps.push({ kind: 'digitalWrite', pin, value: 0 });
     } else if (fn === 'delay' && args.length >= 1) {
       const ms = Math.max(20, Math.min(10000, evalValue(args[0], constants)));
-      steps.push({
-        kind: 'delay',
-        durationMs: ms,
-      });
+      steps.push({ kind: 'delay', durationMs: ms });
     }
   }
 
-  return { constants, pinModes, steps, conditionalCopy, analogThreshold };
+  return { constants, pinModes, steps, conditionalRule };
 }
 
 export function evaluateArduino(
@@ -166,32 +217,30 @@ export function evaluateArduino(
     GND2: 0,
   };
 
-  // Run conditional digitalRead copy if present
-  if (parsed.conditionalCopy) {
-    const { inputPin, outputPin, invert } = parsed.conditionalCopy;
-    const vIn = inputVoltages[inputPin] ?? 0;
-    const isHigh = vIn >= 2.5;
-    pinVoltages[outputPin] = (invert ? !isHigh : isHigh) ? 5 : 0;
-    return {
-      pinVoltages,
-      pinModes: parsed.pinModes,
-      led13: (pinVoltages['D13'] ?? 0) >= 2.5,
-      serial: [],
-    };
-  }
+  if (parsed.conditionalRule) {
+    const rule = parsed.conditionalRule;
+    const vIn = inputVoltages[rule.inputPin] ?? 0;
+    let active = false;
+    let serial: string[] = [];
 
-  // Run analogRead threshold if present
-  if (parsed.analogThreshold) {
-    const { analogPin, outputPin, threshold, greaterThan } = parsed.analogThreshold;
-    const vIn = inputVoltages[analogPin] ?? 0;
-    const adc = Math.round((Math.max(0, Math.min(5, vIn)) / 5) * 1023);
-    const active = greaterThan ? adc > threshold : adc < threshold;
-    pinVoltages[outputPin] = active ? 5 : 0;
+    if (rule.kind === 'digital') {
+      const isHigh = vIn >= 2.5;
+      active = rule.invert ? !isHigh : isHigh;
+    } else {
+      const adc = Math.round((Math.max(0, Math.min(5, vIn)) / 5) * 1023);
+      active = rule.greaterThan ? adc > (rule.threshold ?? 512) : adc < (rule.threshold ?? 512);
+      serial = [`${rule.inputPin}=${adc}`];
+    }
+
+    for (const outPin of rule.outputPins) {
+      pinVoltages[outPin] = active ? 5 : 0;
+    }
+
     return {
       pinVoltages,
       pinModes: parsed.pinModes,
       led13: (pinVoltages['D13'] ?? 0) >= 2.5,
-      serial: [`${analogPin}=${adc}`],
+      serial,
     };
   }
 
