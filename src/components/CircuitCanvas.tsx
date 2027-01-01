@@ -252,6 +252,16 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
                     selectWire(wire.id);
                   }}
                 />
+                {/* White casing halo so every wire stays crisp & distinct even at crossings */}
+                <path
+                  d={path}
+                  fill="none"
+                  stroke="#ffffff"
+                  strokeWidth={selected ? '6.4' : '5.2'}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="pointer-events-none"
+                />
                 <path
                   d={path}
                   fill="none"

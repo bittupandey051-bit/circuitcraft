@@ -151,7 +151,7 @@ function routeOrthogonal(
 
   let foundKey: string | null = null;
   let steps = 0;
-  const maxSteps = 2600;
+  const maxSteps = 4500;
 
   while (open.length > 0 && steps < maxSteps) {
     steps++;
@@ -180,14 +180,14 @@ function routeOrthogonal(
 
       let stepCost = 1;
       // Strong penalty for cutting across component bodies
-      if (isInsideObstacle(nx, ny)) stepCost += 45;
+      if (isInsideObstacle(nx, ny)) stepCost += 80;
       // Bend penalty for crisp straight runs
-      if (cur.dir !== 0 && cur.dir !== d.id) stepCost += 0.9;
-      // Parallel lane spacing penalty so wires don't overlap
+      if (cur.dir !== 0 && cur.dir !== d.id) stepCost += 0.8;
+      // Strong non-collision lane penalties so two wires never share edges or stack
       const cellKey = keyOf(nx, ny);
-      if (usedCells.has(cellKey)) stepCost += 4.5;
+      if (usedCells.has(cellKey)) stepCost += 18;
       const edgeKey = `${Math.min(cur.gx, nx)},${Math.min(cur.gy, ny)}-${Math.max(cur.gx, nx)},${Math.max(cur.gy, ny)}`;
-      if (usedEdges.has(edgeKey)) stepCost += 14;
+      if (usedEdges.has(edgeKey)) stepCost += 120;
 
       const tentativeG = cur.g + stepCost;
       if (tentativeG < (gScore.get(nKey) ?? Infinity)) {
@@ -232,24 +232,43 @@ export function autoArrangeAllWires(
   wires: Wire[],
 ): Wire[] {
   if (wires.length === 0) return wires;
-  const rects = getComponentRects(components, 12);
+  const rects = getComponentRects(components, 16);
   const usedCells = new Set<string>();
   const usedEdges = new Set<string>();
 
-  return wires.map((wire, idx) => {
+  // Route shorter wires first so longer wires naturally take outer non-overlapping lanes
+  const indexed = wires.map((wire, origIdx) => {
+    const fc = components.find((c) => c.id === wire.from.componentId);
+    const tc = components.find((c) => c.id === wire.to.componentId);
+    const p1 = fc ? getPinWorldPosition(fc, wire.from.pinId) : null;
+    const p2 = tc ? getPinWorldPosition(tc, wire.to.pinId) : null;
+    const dist = p1 && p2 ? Math.abs(p1.x - p2.x) + Math.abs(p1.y - p2.y) : 9999;
+    return { wire, origIdx, dist };
+  });
+  indexed.sort((a, b) => a.dist - b.dist);
+
+  const results = new Array<Wire>(wires.length);
+
+  indexed.forEach(({ wire, origIdx }, orderIdx) => {
     const fromComp = components.find((c) => c.id === wire.from.componentId);
     const toComp = components.find((c) => c.id === wire.to.componentId);
-    if (!fromComp || !toComp) return wire;
+    if (!fromComp || !toComp) {
+      results[origIdx] = wire;
+      return;
+    }
 
     const p1 = getPinWorldPosition(fromComp, wire.from.pinId);
     const p2 = getPinWorldPosition(toComp, wire.to.pinId);
-    if (!p1 || !p2) return wire;
+    if (!p1 || !p2) {
+      results[origIdx] = wire;
+      return;
+    }
 
     const d1 = getPinExitDir(fromComp, wire.from.pinId);
     const d2 = getPinExitDir(toComp, wire.to.pinId);
 
-    // Push slightly outward from each component edge so wires exit cleanly perpendicular
-    const stubDist = GRID_SIZE + (idx % 2 === 1 && wires.length > 4 ? GRID_SIZE : 0);
+    // Stagger exit stubs so adjacent pins exit onto separate parallel lanes
+    const stubDist = GRID_SIZE * (1 + (orderIdx % 3));
     const sOut: WirePoint = {
       x: snapToGrid(p1.x + d1.dx * stubDist),
       y: snapToGrid(p1.y + d1.dy * stubDist),
@@ -277,9 +296,11 @@ export function autoArrangeAllWires(
     const fullPath = simplifyPath([p1, sOut, ...gridPath, eOut, p2]);
     const innerWaypoints = fullPath.slice(1, -1);
 
-    return {
+    results[origIdx] = {
       ...wire,
       waypoints: innerWaypoints.length > 0 ? innerWaypoints : undefined,
     };
   });
+
+  return results;
 }
