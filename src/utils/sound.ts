@@ -3,8 +3,8 @@ export type AudioUnlockState = 'running' | 'suspended' | 'unavailable';
 let audioCtx: AudioContext | null = null;
 let oscillator: OscillatorNode | null = null;
 let gainNode: GainNode | null = null;
-let releaseTimer: number | null = null;
-let activeFreq = 2200;
+let wantedActive = false;
+let wantedFreq = 920;
 let currentGain = 0;
 
 function ensureAudioContext(): AudioContext | null {
@@ -17,6 +17,29 @@ function ensureAudioContext(): AudioContext | null {
     audioCtx = new Ctx();
   }
   return audioCtx;
+}
+
+function attachAndStart(ctx: AudioContext): void {
+  if (!wantedActive || ctx.state !== 'running') return;
+  const safeFreq = Math.max(120, Math.min(4000, Number.isFinite(wantedFreq) ? wantedFreq : 920));
+  const targetGain = 0.15;
+  currentGain = targetGain;
+
+  if (!oscillator || !gainNode) {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = safeFreq;
+    g.gain.value = targetGain;
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start();
+    oscillator = osc;
+    gainNode = g;
+  } else {
+    oscillator.frequency.value = safeFreq;
+    gainNode.gain.value = targetGain;
+  }
 }
 
 export function getAudioStatus(): AudioUnlockState {
@@ -35,13 +58,20 @@ export function unlockAudio(): AudioUnlockState {
     const ctx = ensureAudioContext();
     if (!ctx) return 'unavailable';
     if (ctx.state === 'suspended') {
-      void ctx.resume().then(() => {
-        if (ctx.state !== 'running') {
-          console.warn('[CircuitCraft Audio] AudioContext remained suspended after resume()');
-        }
-      }).catch(() => {
-        console.warn('[CircuitCraft Audio] AudioContext resume() rejected');
-      });
+      void ctx
+        .resume()
+        .then(() => {
+          if (ctx.state === 'running' && wantedActive) {
+            attachAndStart(ctx);
+          } else if (ctx.state !== 'running') {
+            console.warn('[CircuitCraft Audio] AudioContext still suspended:', ctx.state);
+          }
+        })
+        .catch(() => {
+          console.warn('[CircuitCraft Audio] AudioContext resume() rejected');
+        });
+    } else if (wantedActive) {
+      attachAndStart(ctx);
     }
     return ctx.state === 'running' ? 'running' : 'suspended';
   } catch {
@@ -49,91 +79,62 @@ export function unlockAudio(): AudioUnlockState {
   }
 }
 
-export function stopBuzzerTone(immediate = false): void {
-  if (releaseTimer !== null) {
-    window.clearTimeout(releaseTimer);
-    releaseTimer = null;
-  }
+export function stopBuzzerTone(_immediate = true): void {
+  wantedActive = false;
   currentGain = 0;
-  if (!oscillator && !gainNode) return;
-
-  const osc = oscillator;
-  const g = gainNode;
-  oscillator = null;
-  gainNode = null;
-
   try {
-    if (g && audioCtx && !immediate) {
-      const now = audioCtx.currentTime;
-      g.gain.cancelScheduledValues(now);
-      g.gain.setValueAtTime(g.gain.value, now);
-      g.gain.linearRampToValueAtTime(0.0001, now + 0.035);
-      releaseTimer = window.setTimeout(() => {
-        try {
-          osc?.stop();
-          osc?.disconnect();
-          g.disconnect();
-        } catch {
-          // ignore
-        }
-        releaseTimer = null;
-      }, 45);
-    } else {
-      osc?.stop();
-      osc?.disconnect();
-      g?.disconnect();
+    if (gainNode) {
+      gainNode.gain.value = 0;
+    }
+    if (oscillator) {
+      oscillator.stop();
+      oscillator.disconnect();
+      oscillator = null;
+    }
+    if (gainNode) {
+      gainNode.disconnect();
+      gainNode = null;
     }
   } catch {
-    // ignore cleanup errors
+    oscillator = null;
+    gainNode = null;
   }
 }
 
 export function setBuzzerTone(
   active: boolean,
-  frequency = 2200,
-  mode: 'active' | 'passive' = 'active',
+  frequency = 920,
+  _mode: 'active' | 'passive' = 'active',
 ): AudioUnlockState {
   if (typeof window === 'undefined') return 'unavailable';
   try {
     if (!active) {
-      stopBuzzerTone(false);
+      stopBuzzerTone(true);
       return getAudioStatus();
     }
 
-    if (releaseTimer !== null) {
-      window.clearTimeout(releaseTimer);
-      releaseTimer = null;
-    }
+    wantedActive = true;
+    wantedFreq = frequency;
 
     const ctx = ensureAudioContext();
     if (!ctx) return 'unavailable';
-    if (ctx.state === 'suspended') {
-      void ctx.resume().catch(() => {});
+
+    if (ctx.state === 'running') {
+      attachAndStart(ctx);
+      return 'running';
     }
 
-    const safeFreq = Math.max(120, Math.min(4000, Number.isFinite(frequency) ? frequency : 2200));
-    const targetGain = 0.1;
-    activeFreq = safeFreq;
-    currentGain = targetGain;
+    // Resume first, then bind oscillator + gain -> destination inside .then()
+    void ctx
+      .resume()
+      .then(() => {
+        if (ctx.state === 'running' && wantedActive) {
+          attachAndStart(ctx);
+        }
+      })
+      .catch(() => {});
 
-    if (!oscillator || !gainNode) {
-      oscillator = ctx.createOscillator();
-      gainNode = ctx.createGain();
-      oscillator.type = mode === 'passive' ? 'triangle' : 'square';
-      oscillator.frequency.setValueAtTime(activeFreq, ctx.currentTime);
-      // Soft attack envelope to avoid clicks/pops
-      gainNode.gain.setValueAtTime(0.0001, ctx.currentTime);
-      gainNode.gain.linearRampToValueAtTime(targetGain, ctx.currentTime + 0.02);
-      oscillator.connect(gainNode);
-      gainNode.connect(ctx.destination);
-      oscillator.start();
-    } else {
-      oscillator.type = mode === 'passive' ? 'triangle' : 'square';
-      oscillator.frequency.setValueAtTime(activeFreq, ctx.currentTime);
-      gainNode.gain.setTargetAtTime(targetGain, ctx.currentTime, 0.015);
-    }
-
-    return ctx.state === 'running' ? 'running' : 'suspended';
+    return 'suspended';
   } catch {
     stopBuzzerTone(true);
     return 'unavailable';
