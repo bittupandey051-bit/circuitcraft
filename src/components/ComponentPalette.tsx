@@ -195,7 +195,7 @@ export const ComponentPalette: React.FC = () => {
                       onDragStart={(e) => handleDragStart(e, comp.type)}
                       onClick={() => handleQuickAdd(comp.type)}
                       title={`${comp.description} (${comp.pins.length} pins)`}
-                      className="group relative flex flex-col items-center justify-between p-2 rounded-lg bg-white border border-slate-200/90 hover:border-teal-600/70 hover:bg-teal-50/30 shadow-subtle hover:shadow-sm transition-all duration-150 cursor-grab active:cursor-grabbing active:scale-[0.98]"
+                      className="group relative flex flex-col items-center justify-between p-2 rounded-md bg-white border border-slate-200 hover:border-teal-600 hover:bg-teal-50/30 transition-colors cursor-grab active:cursor-grabbing"
                     >
                       {/* Subtle hover-only pin count badge */}
                       <span className="absolute top-1.5 right-1.5 text-[9px] font-mono font-medium text-slate-500 bg-slate-100 px-1 py-0.25 rounded opacity-0 group-hover:opacity-100 transition-opacity">

@@ -213,11 +213,6 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
       >
-        <defs>
-          <filter id="cc-comp-shadow" x="-20%" y="-20%" width="140%" height="145%">
-            <feDropShadow dx="0" dy="2" stdDeviation="2.2" floodColor="#0f172a" floodOpacity="0.14" />
-          </filter>
-        </defs>
         <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
           {/* Wires layer */}
           {wires.map((wire) => {
@@ -308,14 +303,12 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
                   />
                 )}
 
-                <g filter={comp.type === 'breadboard' || comp.type === 'breadboard_full' ? undefined : 'url(#cc-comp-shadow)'}>
-                  <ComponentSvg
-                    component={comp}
-                    simState={simState}
-                    isSimulating={isSimulating}
-                    onInteractiveClick={() => handleInteractiveToggle(comp)}
-                  />
-                </g>
+                <ComponentSvg
+                  component={comp}
+                  simState={simState}
+                  isSimulating={isSimulating}
+                  onInteractiveClick={() => handleInteractiveToggle(comp)}
+                />
 
                 {/* Pins & Crisp Readable Pin Labels */}
                 {def.pins.map((pin) => {
@@ -442,8 +435,8 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
         </div>
       )}
 
-      {/* Subtle glass-border simulation status pill (bottom-left) */}
-      <div className="absolute bottom-3.5 left-3.5 flex items-center gap-2 bg-white/90 backdrop-blur-sm border border-slate-200/90 shadow-pill rounded-full px-3 py-1.5 text-[11px] text-slate-700 select-none">
+      {/* Flat Tinkercad-style simulation status pill (bottom-left) */}
+      <div className="absolute bottom-3.5 left-3.5 flex items-center gap-2 bg-white border border-slate-200 rounded-md px-3 py-1.5 text-[11px] text-slate-700 select-none">
         <span
           className={`w-2 h-2 rounded-full transition-colors ${
             isSimulating ? 'bg-teal-600 ring-4 ring-teal-600/15' : 'bg-slate-300'
@@ -474,8 +467,8 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
         )}
       </div>
 
-      {/* Zoom controls (bottom-right) */}
-      <div className="absolute bottom-3.5 right-3.5 flex items-center bg-white/90 backdrop-blur-sm border border-slate-200/90 shadow-pill rounded-full overflow-hidden select-none">
+      {/* Flat zoom controls (bottom-right) */}
+      <div className="absolute bottom-3.5 right-3.5 flex items-center bg-white border border-slate-200 rounded-md overflow-hidden select-none">
         <button
           type="button"
           onClick={() => setZoom(zoom - 0.15)}
