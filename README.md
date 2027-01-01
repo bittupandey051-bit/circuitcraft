@@ -1,6 +1,6 @@
 # CircuitCraft
 
-CircuitCraft is an open-source, locally runnable, electronics-only circuit simulator inspired by Tinkercad Circuits. It runs entirely in the browser with no backend required, supports direct local file-system Open/Save, and works offline or live on GitHub Pages.
+CircuitCraft is an open-source, locally runnable, electronics-only circuit simulator with real-time DC/digital simulation and Arduino support. It runs entirely in the browser with no backend required, supports direct local file-system Open/Save, and works offline or live on GitHub Pages.
 
 **Live Demo:** [https://bittupandey051-bit.github.io/circuitcraft/](https://bittupandey051-bit.github.io/circuitcraft/)
 

@@ -435,7 +435,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
         </div>
       )}
 
-      {/* Flat Tinkercad-style simulation status pill (bottom-left) */}
+      {/* Flat simulation status pill (bottom-left) */}
       <div className="absolute bottom-3.5 left-3.5 flex items-center gap-2 bg-white border border-slate-200 rounded-md px-3 py-1.5 text-[11px] text-slate-700 select-none">
         <span
           className={`w-2 h-2 rounded-full transition-colors ${
