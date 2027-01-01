@@ -31,7 +31,7 @@ interface ParsedSketch {
 
 function normalizePin(raw: string, constants: Record<string, number>): string | null {
   const cleaned = raw.trim();
-  if (/^A[0-3]$/i.test(cleaned)) return cleaned.toUpperCase();
+  if (/^A[0-5]$/i.test(cleaned)) return cleaned.toUpperCase();
   if (/^D\d+$/i.test(cleaned)) return cleaned.toUpperCase();
   if (cleaned === 'LED_BUILTIN') return 'D13';
   if (/^\d+$/.test(cleaned)) return `D${cleaned}`;
@@ -158,8 +158,10 @@ export function evaluateArduino(
 ): ArduinoRuntimeState {
   const parsed = parseArduinoSketch(code);
   const pinVoltages: Record<string, number> = {
+    IOREF: 5,
     '5V': 5,
     '3V3': 3.3,
+    VIN: 9,
     GND: 0,
     GND2: 0,
   };

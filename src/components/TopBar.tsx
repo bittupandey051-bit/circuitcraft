@@ -15,12 +15,13 @@ import {
   Code2,
   X,
   FolderOpen,
+  FilePlus2,
   Save,
 } from 'lucide-react';
 import { PRESETS } from '../data/presets';
 import { useCircuitStore } from '../store/useCircuitStore';
 import { downloadJsonProject, exportSvgFile } from '../utils/export';
-import { openProjectFromDisk, saveProjectToDisk } from '../utils/fileSystem';
+import { clearActiveFileHandle, openProjectFromDisk, saveProjectToDisk } from '../utils/fileSystem';
 
 interface TopBarProps {
   svgRef: React.RefObject<SVGSVGElement>;
@@ -55,6 +56,11 @@ export const TopBar: React.FC<TopBarProps> = ({ svgRef, onToggleScreenShare }) =
   const activeArduino = components.find(
     (c) => c.type === 'arduino_uno' || c.type === 'arduino_nano',
   );
+
+  const handleNewFile = () => {
+    clearActiveFileHandle();
+    resetProject(null);
+  };
 
   const handleOpenFile = async () => {
     const result = await openProjectFromDisk();
@@ -213,6 +219,15 @@ export const TopBar: React.FC<TopBarProps> = ({ svgRef, onToggleScreenShare }) =
 
         <div className="w-px h-5 bg-slate-200 mx-1" />
 
+        <button
+          type="button"
+          onClick={handleNewFile}
+          title="Create a new empty project"
+          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:bg-slate-100 border border-transparent hover:border-slate-200 transition-colors"
+        >
+          <FilePlus2 className="w-3.5 h-3.5" />
+          <span className="hidden lg:inline">New</span>
+        </button>
         <button
           type="button"
           onClick={() => void handleOpenFile()}

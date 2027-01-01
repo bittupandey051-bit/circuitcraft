@@ -532,15 +532,15 @@ export const ComponentSvg: React.FC<ComponentSvgProps> = ({
             </linearGradient>
           </defs>
 
-          {/* PCB body with top-left specular bevel highlight */}
+          {/* PCB body with top-left specular bevel highlight (288x176 for full Uno R3 pinout) */}
           <path
-            d="M 6 0 L 234 0 Q 240 0 240 6 L 240 170 Q 240 176 234 176 L 6 176 Q 0 176 0 170 L 0 6 Q 0 0 6 0 Z"
+            d="M 6 0 L 282 0 Q 288 0 288 6 L 288 170 Q 288 176 282 176 L 6 176 Q 0 176 0 170 L 0 6 Q 0 0 6 0 Z"
             fill={`url(#unoPcb-${gid})`}
             stroke="#003c3f"
             strokeWidth="1.5"
           />
           <path
-            d="M 6 1.5 L 234 1.5 M 1.5 6 L 1.5 170"
+            d="M 6 1.5 L 282 1.5 M 1.5 6 L 1.5 170"
             stroke="#5eead4"
             strokeWidth="1"
             opacity="0.32"
@@ -550,7 +550,7 @@ export const ComponentSvg: React.FC<ComponentSvgProps> = ({
           <g>
             {[
               [48, 36], [48, 44], [48, 52],
-              [194, 128], [204, 128], [214, 128],
+              [238, 128], [248, 128], [258, 128],
             ].map(([sx, sy], i) => (
               <g key={`smd-${i}`}>
                 <rect x={sx - 1} y={sy} width="2" height="3.2" fill="#e2e8f0" />
@@ -564,29 +564,33 @@ export const ComponentSvg: React.FC<ComponentSvgProps> = ({
 
           {/* Subtle silkscreen copper traces */}
           <g stroke="#00b4bd" strokeWidth="1" opacity="0.32" fill="none">
-            <path d="M 64 16 L 64 42 L 96 72" />
-            <path d="M 80 16 L 80 42 L 106 72" />
-            <path d="M 96 16 L 96 52 L 116 72" />
-            <path d="M 112 16 L 112 52 L 126 72" />
-            <path d="M 144 16 L 144 72" />
+            <path d="M 64 16 L 64 42 L 106 72" />
+            <path d="M 80 16 L 80 42 L 116 72" />
+            <path d="M 96 16 L 96 52 L 126 72" />
+            <path d="M 112 16 L 112 52 L 136 72" />
             <path d="M 160 16 L 160 72" />
             <path d="M 176 16 L 176 72" />
-            <path d="M 160 160 L 160 112" />
-            <path d="M 176 160 L 176 112" />
+            <path d="M 192 16 L 192 72" />
+            <path d="M 224 16 L 224 72" />
+            <path d="M 240 16 L 240 72" />
             <path d="M 192 160 L 192 112" />
             <path d="M 208 160 L 208 112" />
+            <path d="M 224 160 L 224 112" />
+            <path d="M 240 160 L 240 112" />
+            <path d="M 256 160 L 256 112" />
+            <path d="M 272 160 L 272 112" />
           </g>
 
           {/* 4 Mounting holes */}
           {[
             [14, 14],
-            [226, 26],
-            [226, 150],
-            [52, 162],
+            [274, 34],
+            [274, 142],
+            [48, 162],
           ].map(([hx, hy]) => (
             <g key={`${hx}-${hy}`}>
-              <circle cx={hx} cy={hy} r="5.5" fill="#d9c68a" opacity="0.85" />
-              <circle cx={hx} cy={hy} r="3.4" fill="#ffffff" stroke="#004e54" strokeWidth="0.6" />
+              <circle cx={hx} cy={hy} r="5" fill="#d9c68a" opacity="0.85" />
+              <circle cx={hx} cy={hy} r="3" fill="#ffffff" stroke="#004e54" strokeWidth="0.6" />
             </g>
           ))}
 
@@ -629,10 +633,10 @@ export const ComponentSvg: React.FC<ComponentSvgProps> = ({
           {/* ATmega328P DIP IC inside socket */}
           <g>
             {/* IC socket base */}
-            <rect x="86" y="72" width="122" height="34" rx="2" fill="#020617" opacity="0.75" />
+            <rect x="108" y="72" width="122" height="34" rx="2" fill="#020617" opacity="0.75" />
             {/* DIP pins along top & bottom */}
             {Array.from({ length: 14 }).map((_, i) => {
-              const px = 92 + i * 8;
+              const px = 114 + i * 8;
               return (
                 <g key={i}>
                   <rect x={px} y="70" width="3.2" height="4" fill="#cbd5e1" />
@@ -641,24 +645,24 @@ export const ComponentSvg: React.FC<ComponentSvgProps> = ({
               );
             })}
             {/* IC body */}
-            <rect x="88" y="74" width="118" height="30" rx="1.5" fill={`url(#icBody-${gid})`} stroke="#475569" strokeWidth="0.6" />
+            <rect x="110" y="74" width="118" height="30" rx="1.5" fill={`url(#icBody-${gid})`} stroke="#475569" strokeWidth="0.6" />
             {/* Pin-1 semicircular notch */}
-            <path d="M 88 85 A 4 4 0 0 1 88 93" fill="#00878F" opacity="0.7" />
-            <text x="147" y="88" textAnchor="middle" fontSize="8.5" fontWeight="600" fill="#e2e8f0" fontFamily="monospace" letterSpacing="0.5">
+            <path d="M 110 85 A 4 4 0 0 1 110 93" fill="#00878F" opacity="0.7" />
+            <text x="169" y="88" textAnchor="middle" fontSize="8.5" fontWeight="600" fill="#e2e8f0" fontFamily="monospace" letterSpacing="0.5">
               ATmega328P
             </text>
-            <text x="147" y="97" textAnchor="middle" fontSize="5.5" fill="#94a3b8" fontFamily="monospace">
+            <text x="169" y="97" textAnchor="middle" fontSize="5.5" fill="#94a3b8" fontFamily="monospace">
               28-PDIP · 16MHz
             </text>
           </g>
 
           {/* Authentic Arduino silkscreen branding */}
-          <text x="96" y="54" fontSize="14" fontWeight="700" fill="#ffffff" letterSpacing="1.2" fontFamily="Plus Jakarta Sans, sans-serif">
+          <text x="116" y="54" fontSize="14" fontWeight="700" fill="#ffffff" letterSpacing="1.2" fontFamily="Plus Jakarta Sans, sans-serif">
             ARDUINO
           </text>
-          <rect x="172" y="42" width="32" height="14" rx="2" fill="#ffffff" />
-          <text x="188" y="52.5" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#006D77">UNO</text>
-          <text x="146" y="64" textAnchor="middle" fontSize="6" fontWeight="600" fill="#ccfbf1" letterSpacing="0.8">
+          <rect x="192" y="42" width="32" height="14" rx="2" fill="#ffffff" />
+          <text x="208" y="52.5" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#006D77">UNO</text>
+          <text x="169" y="64" textAnchor="middle" fontSize="6" fontWeight="600" fill="#ccfbf1" letterSpacing="0.8">
             R3 · CIRCUITCRAFT
           </text>
 
@@ -678,15 +682,15 @@ export const ComponentSvg: React.FC<ComponentSvgProps> = ({
             <text x="72" y="58.5" fontSize="6" fontWeight="700" fill="#e0f2fe">RX</text>
 
             {/* ON Power LED */}
-            <rect x="208" y="118" width="7" height="4.5" rx="0.8" fill={isSimulating ? '#4ade80' : '#334155'} stroke="#004e54" strokeWidth="0.5" />
-            {isSimulating && <circle cx="211.5" cy="120.2" r="8.5" fill="#22c55e" opacity="0.38" />}
-            <text x="203" y="122.5" textAnchor="end" fontSize="6.5" fontWeight="700" fill="#e0f2fe">ON</text>
+            <rect x="252" y="114" width="7" height="4.5" rx="0.8" fill={isSimulating ? '#4ade80' : '#334155'} stroke="#004e54" strokeWidth="0.5" />
+            {isSimulating && <circle cx="255.5" cy="116.2" r="8.5" fill="#22c55e" opacity="0.38" />}
+            <text x="247" y="118.5" textAnchor="end" fontSize="6.5" fontWeight="700" fill="#e0f2fe">ON</text>
           </g>
 
-          {/* Female Pin Header Housings */}
-          <rect x="55" y="0" width="178" height="15" rx="1.5" fill="#0f172a" stroke="#020617" strokeWidth="0.8" />
-          <rect x="71" y="161" width="66" height="15" rx="1.5" fill="#0f172a" stroke="#020617" strokeWidth="0.8" />
-          <rect x="151" y="161" width="66" height="15" rx="1.5" fill="#0f172a" stroke="#020617" strokeWidth="0.8" />
+          {/* Full Female Pin Header Housings */}
+          <rect x="54" y="0" width="228" height="15" rx="1.5" fill="#0f172a" stroke="#020617" strokeWidth="0.8" />
+          <rect x="54" y="161" width="116" height="15" rx="1.5" fill="#0f172a" stroke="#020617" strokeWidth="0.8" />
+          <rect x="182" y="161" width="100" height="15" rx="1.5" fill="#0f172a" stroke="#020617" strokeWidth="0.8" />
 
           {/* Individual gold/dark sockets & silkscreen labels */}
           {def.pins.map((p) => {
@@ -717,7 +721,7 @@ export const ComponentSvg: React.FC<ComponentSvgProps> = ({
                   x={p.x}
                   y={isTop ? 24.5 : 155.5}
                   textAnchor="middle"
-                  fontSize="7.4"
+                  fontSize={p.label.length >= 3 ? '5.6' : '7'}
                   fontWeight="800"
                   fill={isHigh ? '#fde68a' : '#ffffff'}
                   fontFamily="monospace"
@@ -727,14 +731,17 @@ export const ComponentSvg: React.FC<ComponentSvgProps> = ({
               </g>
             );
           })}
+          {/* Tiny TX/RX markers under D1 / D0 */}
+          <text x="256" y="31" textAnchor="middle" fontSize="4.5" fontWeight="700" fill="#fde68a">TX</text>
+          <text x="272" y="31" textAnchor="middle" fontSize="4.5" fontWeight="700" fill="#fde68a">RX</text>
           {/* Header group captions */}
-          <text x="144" y="31" textAnchor="middle" fontSize="5" fontWeight="700" fill="#bae6fd" letterSpacing="0.8">
+          <text x="160" y="31" textAnchor="middle" fontSize="5" fontWeight="700" fill="#bae6fd" letterSpacing="0.8">
             DIGITAL (PWM ~)
           </text>
-          <text x="104" y="148" textAnchor="middle" fontSize="5" fontWeight="700" fill="#bae6fd" letterSpacing="0.6">
+          <text x="112" y="146" textAnchor="middle" fontSize="5" fontWeight="700" fill="#bae6fd" letterSpacing="0.6">
             POWER
           </text>
-          <text x="184" y="148" textAnchor="middle" fontSize="5" fontWeight="700" fill="#bae6fd" letterSpacing="0.6">
+          <text x="232" y="146" textAnchor="middle" fontSize="5" fontWeight="700" fill="#bae6fd" letterSpacing="0.6">
             ANALOG IN
           </text>
         </g>

@@ -272,10 +272,20 @@ export function simulateCircuit(
         case 'arduino_nano': {
           const st = arduinoStates[comp.id];
           const gndNode = getNode(comp.id, 'GND');
-          const outputPins = ['5V', '3V3', 'D13', 'D12', 'D11', 'D10', 'D9', 'D8', 'D7', 'D6', 'D5', 'D4', 'D3'];
+          const outputPins = [
+            'IOREF', '5V', '3V3', 'VIN',
+            'D13', 'D12', 'D11', 'D10', 'D9', 'D8', 'D7', 'D6', 'D5', 'D4', 'D3', 'D2', 'D1', 'D0',
+          ];
           for (const pinId of outputPins) {
             const mode = st.pinModes[pinId];
-            if (pinId === '5V' || pinId === '3V3' || mode === 'OUTPUT' || st.pinVoltages[pinId] !== undefined) {
+            if (
+              pinId === 'IOREF' ||
+              pinId === '5V' ||
+              pinId === '3V3' ||
+              pinId === 'VIN' ||
+              mode === 'OUTPUT' ||
+              st.pinVoltages[pinId] !== undefined
+            ) {
               const pNode = getNode(comp.id, pinId);
               if (pNode !== gndNode) {
                 const vOut = st.pinVoltages[pinId] ?? 0;
@@ -577,9 +587,12 @@ export function simulateCircuit(
 
   const pinStates: Record<string, PinSimulationState> = {};
   for (const comp of components) {
-    if (comp.type === 'arduino_uno') {
+    if (comp.type === 'arduino_uno' || comp.type === 'arduino_nano') {
       const inputs: Record<string, number> = {};
-      for (const p of ['D13', 'D12', 'D11', 'D10', 'D9', 'D8', 'D7', 'D6', 'D5', 'D4', 'D3', 'A0', 'A1', 'A2', 'A3']) {
+      for (const p of [
+        'D13', 'D12', 'D11', 'D10', 'D9', 'D8', 'D7', 'D6', 'D5', 'D4', 'D3', 'D2', 'D1', 'D0',
+        'A0', 'A1', 'A2', 'A3', 'A4', 'A5',
+      ]) {
         const n = getNode(comp.id, p);
         const v = solution.nodeV[n] ?? 0;
         inputs[p] = v;
