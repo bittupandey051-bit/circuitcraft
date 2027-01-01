@@ -59,6 +59,7 @@ export const ComponentPalette: React.FC = () => {
   const isSimulating = useCircuitStore((s) => s.isSimulating);
   const pan = useCircuitStore((s) => s.pan);
   const zoom = useCircuitStore((s) => s.zoom);
+  const paletteOpen = useCircuitStore((s) => s.paletteOpen);
 
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<Partial<Record<ComponentCategory, boolean>>>({});
@@ -92,8 +93,10 @@ export const ComponentPalette: React.FC = () => {
     addComponent(type, x, y);
   };
 
+  if (!paletteOpen) return null;
+
   return (
-    <aside className="w-[264px] shrink-0 bg-[#F8FAFC] border-r border-slate-200 flex flex-col h-full select-none">
+    <aside className="w-[244px] shrink-0 bg-[#F8FAFC] border-r border-slate-200 flex flex-col h-full select-none">
       {/* Tool Switcher + Wire Colors */}
       <div className="p-3 border-b border-slate-200 bg-white space-y-2.5">
         <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100/90 rounded-lg border border-slate-200/70">

@@ -10,6 +10,8 @@ import {
   MonitorOff,
   PanelRightOpen,
   PanelRightClose,
+  PanelLeftOpen,
+  PanelLeftClose,
   Cpu,
   ChevronDown,
   Code2,
@@ -42,6 +44,8 @@ export const TopBar: React.FC<TopBarProps> = ({ svgRef, onToggleScreenShare }) =
   const canRedo = useCircuitStore((s) => s.future.length > 0);
   const resetProject = useCircuitStore((s) => s.resetProject);
   const isSharingScreen = useCircuitStore((s) => s.isSharingScreen);
+  const paletteOpen = useCircuitStore((s) => s.paletteOpen);
+  const togglePalette = useCircuitStore((s) => s.togglePalette);
   const assistantOpen = useCircuitStore((s) => s.assistantOpen);
   const toggleAssistant = useCircuitStore((s) => s.toggleAssistant);
   const updateComponentProp = useCircuitStore((s) => s.updateComponentProp);
@@ -122,8 +126,20 @@ export const TopBar: React.FC<TopBarProps> = ({ svgRef, onToggleScreenShare }) =
 
   return (
     <header className="h-[52px] shrink-0 bg-white border-b border-slate-200 px-3.5 flex items-center justify-between gap-3 select-none z-20 shadow-subtle">
-      {/* Left: Brand + Editable project name */}
-      <div className="flex items-center gap-2.5 min-w-0">
+      {/* Left: Palette toggle + Brand + Editable project name */}
+      <div className="flex items-center gap-2 min-w-0">
+        <button
+          type="button"
+          onClick={() => togglePalette()}
+          title={paletteOpen ? 'Collapse component palette' : 'Open component palette'}
+          className="p-1.5 rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0"
+        >
+          {paletteOpen ? (
+            <PanelLeftClose className="w-4 h-4" />
+          ) : (
+            <PanelLeftOpen className="w-4 h-4" />
+          )}
+        </button>
         <div className="flex items-center gap-2 text-teal-700 font-semibold text-sm tracking-tight shrink-0">
           <img
             src="./favicon.png"

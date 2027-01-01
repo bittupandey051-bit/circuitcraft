@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useMemo, useCallback } from 'react';
 import { ZoomIn, ZoomOut, Maximize2, Lock, Flame, Cloud, Thermometer } from 'lucide-react';
 import { COMPONENT_CATALOG } from '../data/components';
 import { useCircuitStore } from '../store/useCircuitStore';
@@ -40,6 +40,87 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [mouseWorld, setMouseWorld] = useState<{ x: number; y: number } | null>(null);
   const [hoveredPin, setHoveredPin] = useState<{ componentId: string; pinId: string; label: string } | null>(null);
+  const [hoveredWireId, setHoveredWireId] = useState<string | null>(null);
+
+  // Compute connected electrical net for hover highlighting
+  const highlightedNetWireIds = useMemo(() => {
+    const startWire = hoveredWireId ? wires.find((w) => w.id === hoveredWireId) : null;
+    const startPinKey = hoveredPin
+      ? `${hoveredPin.componentId}:${hoveredPin.pinId}`
+      : startWire
+        ? `${startWire.from.componentId}:${startWire.from.pinId}`
+        : null;
+    if (!startPinKey) return null;
+
+    const visitedPins = new Set<string>([startPinKey]);
+    const queue = [startPinKey];
+    const netWires = new Set<string>();
+
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      for (const w of wires) {
+        const fk = `${w.from.componentId}:${w.from.pinId}`;
+        const tk = `${w.to.componentId}:${w.to.pinId}`;
+        if (fk === cur || tk === cur) {
+          netWires.add(w.id);
+          const other = fk === cur ? tk : fk;
+          if (!visitedPins.has(other)) {
+            visitedPins.add(other);
+            queue.push(other);
+          }
+        }
+      }
+    }
+    return netWires.size > 0 ? netWires : null;
+  }, [hoveredWireId, hoveredPin, wires]);
+
+  // Fit-to-view: computes exact bounding box of all components + wire waypoints
+  const fitToView = useCallback(() => {
+    const container = containerRef.current;
+    if (!container || components.length === 0) {
+      setZoom(1);
+      setPan({ x: 40, y: 24 });
+      return;
+    }
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    for (const c of components) {
+      const def = COMPONENT_CATALOG[c.type];
+      if (!def) continue;
+      minX = Math.min(minX, c.x);
+      minY = Math.min(minY, c.y);
+      maxX = Math.max(maxX, c.x + def.width);
+      maxY = Math.max(maxY, c.y + def.height);
+    }
+    for (const w of wires) {
+      if (w.waypoints) {
+        for (const wp of w.waypoints) {
+          minX = Math.min(minX, wp.x);
+          minY = Math.min(minY, wp.y);
+          maxX = Math.max(maxX, wp.x);
+          maxY = Math.max(maxY, wp.y);
+        }
+      }
+    }
+
+    const pad = 56;
+    const contentW = Math.max(120, maxX - minX + pad * 2);
+    const contentH = Math.max(120, maxY - minY + pad * 2);
+    const viewW = container.clientWidth || 800;
+    const viewH = container.clientHeight || 560;
+
+    const rawZoom = Math.min(viewW / contentW, viewH / contentH);
+    const nextZoom = Math.max(0.45, Math.min(1.15, rawZoom));
+    const nextPanX = (viewW - (maxX - minX) * nextZoom) / 2 - minX * nextZoom;
+    const nextPanY = (viewH - (maxY - minY) * nextZoom) / 2 - minY * nextZoom;
+
+    setZoom(nextZoom);
+    setPan({ x: Math.round(nextPanX), y: Math.round(nextPanY) });
+  }, [components, wires, setZoom, setPan]);
 
   const dragState = useRef<{
     mode: 'component' | 'pan' | null;
@@ -232,21 +313,28 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
           </filter>
         </defs>
         <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
-          {/* Wires layer */}
+          {/* Wires layer with hover net highlighting */}
           {wires.map((wire) => {
             const pts = getWireEndpoints(wire, components);
             if (!pts) return null;
             const path = buildWaypointWirePath(pts.x1, pts.y1, pts.x2, pts.y2, wire.waypoints);
             const selected = selection.wireId === wire.id;
+            const inHoveredNet = highlightedNetWireIds ? highlightedNetWireIds.has(wire.id) : false;
+            const dimmed = Boolean(highlightedNetWireIds && !inHoveredNet && !selected);
             return (
-              <g key={wire.id}>
-                {/* Wide invisible hit target for easy selection */}
+              <g
+                key={wire.id}
+                style={{ opacity: dimmed ? 0.22 : 1, transition: 'opacity 120ms ease' }}
+              >
+                {/* Wide invisible hit target for easy selection & hover tracing */}
                 <path
                   d={path}
                   fill="none"
                   stroke="transparent"
                   strokeWidth="12"
                   className="cursor-pointer"
+                  onMouseEnter={() => setHoveredWireId(wire.id)}
+                  onMouseLeave={() => setHoveredWireId((prev) => (prev === wire.id ? null : prev))}
                   onClick={(e) => {
                     e.stopPropagation();
                     selectWire(wire.id);
@@ -257,7 +345,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
                   d={path}
                   fill="none"
                   stroke="#ffffff"
-                  strokeWidth={selected ? '6.4' : '5.2'}
+                  strokeWidth={selected || inHoveredNet ? '6.6' : '5.2'}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   className="pointer-events-none"
@@ -266,7 +354,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
                   d={path}
                   fill="none"
                   stroke={selected ? '#d97706' : wire.color}
-                  strokeWidth={selected ? '3.5' : '2.6'}
+                  strokeWidth={selected || inHoveredNet ? '3.6' : '2.6'}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   className="pointer-events-none"
@@ -656,11 +744,8 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
         </button>
         <button
           type="button"
-          onClick={() => {
-            setZoom(1);
-            setPan({ x: 40, y: 24 });
-          }}
-          title="Reset view"
+          onClick={fitToView}
+          title="Fit circuit to view"
           className="px-2.5 py-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 border-l border-slate-200/80 transition-colors"
         >
           <Maximize2 className="w-3.5 h-3.5" />

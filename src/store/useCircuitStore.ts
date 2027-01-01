@@ -12,7 +12,7 @@ import {
   WirePoint,
 } from '../types/circuit';
 import { snapToGrid } from '../utils/geometry';
-import { autoArrangeAllWires } from '../utils/autoRouter';
+import { autoArrangeAllWires, autoLayoutComponents } from '../utils/autoRouter';
 
 const STORAGE_KEY = 'circuitcraft_project_v1';
 
@@ -36,6 +36,7 @@ interface CircuitStore {
   pendingWaypoints: WirePoint[];
   zoom: number;
   pan: { x: number; y: number };
+  paletteOpen: boolean;
   assistantOpen: boolean;
   messages: ChatMessage[];
   isSharingScreen: boolean;
@@ -70,6 +71,7 @@ interface CircuitStore {
   setSimulationSnapshot: (snapshot: SimulationSnapshot) => void;
   setZoom: (zoom: number) => void;
   setPan: (pan: { x: number; y: number }) => void;
+  togglePalette: (open?: boolean) => void;
   toggleAssistant: (open?: boolean) => void;
   addMessage: (msg: Omit<ChatMessage, 'id' | 'timestamp'>) => void;
   clearMessages: () => void;
@@ -192,6 +194,7 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
     pendingWaypoints: [],
     zoom: 1,
     pan: { x: 40, y: 24 },
+    paletteOpen: true,
     assistantOpen: true,
     messages: INITIAL_MESSAGES,
     isSharingScreen: false,
@@ -529,6 +532,10 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
 
     setPan: (pan) => set({ pan }),
 
+    togglePalette: (open) => {
+      set((state) => ({ paletteOpen: open !== undefined ? open : !state.paletteOpen }));
+    },
+
     toggleAssistant: (open) => {
       set((state) => ({ assistantOpen: open !== undefined ? open : !state.assistantOpen }));
     },
@@ -570,15 +577,17 @@ export const useCircuitStore = create<CircuitStore>((set, get) => {
         return;
       }
       if (state.wires.length === 0) return;
-      const nextWires = autoArrangeAllWires(state.components, state.wires);
+      const nextComponents = autoLayoutComponents(state.components);
+      const nextWires = autoArrangeAllWires(nextComponents, state.wires);
       set({
         history: pushHistory(state),
         future: [],
+        components: nextComponents,
         wires: nextWires,
         pendingWireFrom: null,
         pendingWaypoints: [],
       });
-      saveToStorage(state.projectName, state.components, nextWires);
+      saveToStorage(state.projectName, nextComponents, nextWires);
     },
   };
 });

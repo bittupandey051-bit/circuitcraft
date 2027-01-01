@@ -222,10 +222,107 @@ function routeOrthogonal(
   return rawPath;
 }
 
+function getSignalWireColor(
+  fromPinId: string,
+  toPinId: string,
+  fallbackColor: string,
+): string {
+  const pins = [fromPinId.toUpperCase(), toPinId.toUpperCase()];
+  if (pins.some((p) => p === 'GND' || p === 'GND2' || p === 'NEG')) return '#1e293b';
+  if (pins.some((p) => p === '5V' || p === 'VCC' || p === '3V3' || p === 'VIN' || p === 'POS' || p === 'IOREF')) {
+    return '#dc2626';
+  }
+  if (pins.some((p) => /^A[0-5]$/.test(p) || p === 'AO' || p === 'VOUT' || p === 'OUT')) {
+    return '#d97706';
+  }
+  if (pins.some((p) => /^D\d+$/.test(p) || p === 'DO' || p === 'SIG' || p === 'TRIG' || p === 'ECHO' || p === 'SDA' || p === 'SCL')) {
+    return '#0284c7';
+  }
+  return fallbackColor;
+}
+
+/**
+ * Arranges components cleanly around any Arduino board with generous non-overlapping
+ * horizontal/vertical clearance so pin labels (VCC, GND, DO, AO, 5V, A0, D13) stay readable.
+ */
+export function autoLayoutComponents(components: CircuitComponent[]): CircuitComponent[] {
+  const mcu = components.find((c) => c.type === 'arduino_uno' || c.type === 'arduino_nano');
+  if (!mcu) return components;
+
+  const mcuDef = COMPONENT_CATALOG[mcu.type];
+  const centerX = 368;
+  const centerY = 240;
+
+  const powerComps = components.filter(
+    (c) =>
+      c.id !== mcu.id &&
+      (c.type.startsWith('battery_') || c.type === 'dc_supply' || c.type === 'power_rail'),
+  );
+  const sensorComps = components.filter((c) => c.id !== mcu.id && c.type.startsWith('sensor_'));
+  const boardComps = components.filter((c) => c.id !== mcu.id && c.type.startsWith('breadboard'));
+  const outputComps = components.filter(
+    (c) =>
+      c.id !== mcu.id &&
+      !powerComps.includes(c) &&
+      !sensorComps.includes(c) &&
+      !boardComps.includes(c),
+  );
+
+  const posMap = new Map<string, { x: number; y: number }>();
+  posMap.set(mcu.id, { x: snapToGrid(centerX), y: snapToGrid(centerY) });
+
+  // Sensors spaced generously along the top row above the Arduino
+  let sx = centerX - 32;
+  const sensorY = centerY - 176;
+  for (const sc of sensorComps) {
+    const def = COMPONENT_CATALOG[sc.type];
+    posMap.set(sc.id, { x: snapToGrid(sx), y: snapToGrid(sensorY) });
+    sx += Math.max(def.width, 80) + 64;
+  }
+
+  // Power sources stacked neatly on the left side
+  let py = centerY;
+  for (const pc of powerComps) {
+    const def = COMPONENT_CATALOG[pc.type];
+    posMap.set(pc.id, { x: snapToGrid(centerX - def.width - 112), y: snapToGrid(py) });
+    py += def.height + 48;
+  }
+
+  // Outputs (resistors, LEDs, buzzer, motor, servo, LCD) spaced cleanly on the right side
+  const rightBaseX = centerX + mcuDef.width + 96;
+  let ox = rightBaseX;
+  let oy = centerY - 16;
+  let colCount = 0;
+  for (const oc of outputComps) {
+    const def = COMPONENT_CATALOG[oc.type];
+    posMap.set(oc.id, { x: snapToGrid(ox), y: snapToGrid(oy) });
+    colCount++;
+    if (colCount % 2 === 0) {
+      ox = rightBaseX;
+      oy += Math.max(def.height, 64) + 56;
+    } else {
+      ox += Math.max(def.width, 80) + 64;
+    }
+  }
+
+  // Breadboards cleanly centered underneath
+  let by = centerY + mcuDef.height + 96;
+  for (const bc of boardComps) {
+    const def = COMPONENT_CATALOG[bc.type];
+    posMap.set(bc.id, { x: snapToGrid(centerX), y: snapToGrid(by) });
+    by += def.height + 64;
+  }
+
+  return components.map((c) => {
+    const nextPos = posMap.get(c.id);
+    return nextPos ? { ...c, x: nextPos.x, y: nextPos.y } : c;
+  });
+}
+
 /**
  * Auto-arranges all wires on the canvas with clean 90° Manhattan paths,
- * obstacle avoidance around components, and spacing between parallel runs.
- * Exact pin connections and wire colors are preserved.
+ * obstacle avoidance around components, spacing between parallel runs,
+ * and standard signal-type wire color coding.
  */
 export function autoArrangeAllWires(
   components: CircuitComponent[],
@@ -298,6 +395,7 @@ export function autoArrangeAllWires(
 
     results[origIdx] = {
       ...wire,
+      color: getSignalWireColor(wire.from.pinId, wire.to.pinId, wire.color),
       waypoints: innerWaypoints.length > 0 ? innerWaypoints : undefined,
     };
   });
