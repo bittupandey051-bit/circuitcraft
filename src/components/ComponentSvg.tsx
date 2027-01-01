@@ -693,11 +693,11 @@ export const ComponentSvg: React.FC<ComponentSvgProps> = ({
                 />
                 <text
                   x={p.x}
-                  y={isTop ? 24 : 156}
+                  y={isTop ? 24.5 : 155.5}
                   textAnchor="middle"
-                  fontSize="6.5"
-                  fontWeight="700"
-                  fill={isHigh ? '#fde68a' : '#f0fdfa'}
+                  fontSize="7.4"
+                  fontWeight="800"
+                  fill={isHigh ? '#fde68a' : '#ffffff'}
                   fontFamily="monospace"
                 >
                   {p.label}

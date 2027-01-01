@@ -310,7 +310,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
                   onInteractiveClick={() => handleInteractiveToggle(comp)}
                 />
 
-                {/* Pins */}
+                {/* Pins & Crisp Readable Pin Labels */}
                 {def.pins.map((pin) => {
                   const isStart =
                     pendingWireFrom?.componentId === comp.id &&
@@ -318,43 +318,107 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
                   const isHovered =
                     hoveredPin?.componentId === comp.id &&
                     hoveredPin?.pinId === pin.id;
-                  const radius =
-                    comp.type === 'breadboard' || comp.type === 'breadboard_full'
-                      ? isHovered || isStart ? 4.5 : 3
-                      : isHovered || isStart ? 5.5 : 3.8;
+                  const isBreadboard = comp.type === 'breadboard' || comp.type === 'breadboard_full';
+                  const hasInternalLabels =
+                    isBreadboard ||
+                    comp.type === 'arduino_uno' ||
+                    comp.type === 'arduino_nano' ||
+                    comp.type === 'ic_555' ||
+                    comp.type === 'ic_l293d' ||
+                    comp.type === 'ic_74hc595' ||
+                    comp.type === 'resistor' ||
+                    comp.type === 'inductor' ||
+                    comp.type === 'capacitor' ||
+                    comp.type === 'capacitor_ceramic' ||
+                    comp.type === 'battery_9v' ||
+                    comp.type === 'battery_aa' ||
+                    comp.type === 'battery_aa_single' ||
+                    comp.type === 'battery_aa_4x' ||
+                    comp.type === 'battery_coin' ||
+                    comp.type === 'dc_supply' ||
+                    comp.type === 'power_rail' ||
+                    comp.type === 'dc_motor' ||
+                    comp.type === 'buzzer';
+
+                  const radius = isBreadboard
+                    ? isHovered || isStart ? 4.5 : 3
+                    : isHovered || isStart ? 5.5 : 3.8;
+
+                  // Smart pin label positioning so dense pins (e.g. HC-SR04 VCC/TRIG/ECHO/GND) never overlap
+                  const isTop = pin.y === 0;
+                  const isBottom = pin.y === def.height;
+                  const isLeft = pin.x === 0;
+                  const isRight = pin.x === def.width;
+                  const edgePeers = def.pins.filter((p) =>
+                    isBottom ? p.y === def.height : isTop ? p.y === 0 : false,
+                  );
+                  const peerIdx = edgePeers.findIndex((p) => p.id === pin.id);
+                  const isDense =
+                    (isTop || isBottom) &&
+                    edgePeers.length >= 2 &&
+                    edgePeers.some((p) => p.id !== pin.id && Math.abs(p.x - pin.x) < 22);
+                  const staggerOffset = isDense && peerIdx % 2 === 1 ? 9 : 0;
+
+                  const lx = isLeft ? pin.x - 6 : isRight ? pin.x + 6 : pin.x;
+                  const ly = isTop
+                    ? pin.y - 7 - staggerOffset
+                    : isBottom
+                      ? pin.y + 11 + staggerOffset
+                      : pin.y + 2.5;
+                  const anchor: 'start' | 'middle' | 'end' = isLeft ? 'end' : isRight ? 'start' : 'middle';
+
                   return (
-                    <circle
-                      key={pin.id}
-                      cx={pin.x}
-                      cy={pin.y}
-                      r={radius}
-                      fill={
-                        isStart
-                          ? '#d97706'
-                          : isHovered
-                            ? '#0f766e'
-                            : comp.type === 'breadboard' || comp.type === 'breadboard_full'
-                              ? 'transparent'
-                              : '#ffffff'
-                      }
-                      stroke={
-                        isStart
-                          ? '#b45309'
-                          : isHovered
-                            ? '#0f766e'
-                            : comp.type === 'breadboard' || comp.type === 'breadboard_full'
-                              ? 'transparent'
-                              : '#334155'
-                      }
-                      strokeWidth="1.5"
-                      className="cursor-crosshair"
-                      onMouseEnter={() =>
-                        setHoveredPin({ componentId: comp.id, pinId: pin.id, label: `${comp.label}.${pin.label}` })
-                      }
-                      onMouseLeave={() => setHoveredPin(null)}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={(e) => handlePinClick(e, comp.id, pin.id)}
-                    />
+                    <g key={pin.id}>
+                      {!hasInternalLabels && (
+                        <text
+                          x={lx}
+                          y={ly}
+                          textAnchor={anchor}
+                          fontSize="7"
+                          fontWeight="700"
+                          fontFamily="monospace"
+                          fill={isHovered || isStart ? '#0f766e' : '#0f172a'}
+                          stroke="#ffffff"
+                          strokeWidth="2.8"
+                          strokeLinejoin="round"
+                          style={{ paintOrder: 'stroke' }}
+                          className="pointer-events-none select-none"
+                        >
+                          {pin.label}
+                        </text>
+                      )}
+                      <circle
+                        cx={pin.x}
+                        cy={pin.y}
+                        r={radius}
+                        fill={
+                          isStart
+                            ? '#d97706'
+                            : isHovered
+                              ? '#0f766e'
+                              : isBreadboard
+                                ? 'transparent'
+                                : '#ffffff'
+                        }
+                        stroke={
+                          isStart
+                            ? '#b45309'
+                            : isHovered
+                              ? '#0f766e'
+                              : isBreadboard
+                                ? 'transparent'
+                                : '#334155'
+                        }
+                        strokeWidth="1.5"
+                        className="cursor-crosshair"
+                        onMouseEnter={() =>
+                          setHoveredPin({ componentId: comp.id, pinId: pin.id, label: `${comp.label}.${pin.label}` })
+                        }
+                        onMouseLeave={() => setHoveredPin(null)}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => handlePinClick(e, comp.id, pin.id)}
+                      />
+                    </g>
                   );
                 })}
               </g>

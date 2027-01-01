@@ -214,7 +214,7 @@ export const ExtraComponentSvg: React.FC<ExtraSvgProps> = ({
           {def.pins.map((p) => (
             <g key={p.id}>
               <circle cx={p.x} cy={p.y === 0 ? 6 : 70} r="2.8" fill="#eab308" stroke="#0f172a" strokeWidth="0.7" />
-              <text x={p.x} y={p.y === 0 ? 16 : 64} textAnchor="middle" fontSize="5" fontWeight="700" fill="#e0f2fe" fontFamily="monospace">
+              <text x={p.x} y={p.y === 0 ? 17 : 63} textAnchor="middle" fontSize="5.8" fontWeight="800" fill="#ffffff" fontFamily="monospace">
                 {p.label}
               </text>
             </g>
@@ -239,7 +239,7 @@ export const ExtraComponentSvg: React.FC<ExtraSvgProps> = ({
           {def.pins.map((p) => (
             <g key={p.id}>
               <rect x={p.x - 2} y={p.y === 0 ? 0 : h - 6} width="4" height="6" fill="#cbd5e1" />
-              <text x={p.x} y={p.y === 0 ? 14 : h - 10} textAnchor="middle" fontSize="4.6" fill="#94a3b8" fontFamily="monospace">
+              <text x={p.x} y={p.y === 0 ? 15.5 : h - 9.5} textAnchor="middle" fontSize="5.5" fontWeight="700" fill="#e2e8f0" fontFamily="monospace">
                 {p.label}
               </text>
             </g>
