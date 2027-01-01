@@ -213,6 +213,15 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
       >
+        <defs>
+          {/* Consistent top-left directional light -> bottom-right soft 2.5D hardware shadow */}
+          <filter id="cc-hw-shadow" x="-25%" y="-25%" width="155%" height="160%">
+            <feDropShadow dx="2" dy="3" stdDeviation="2.5" floodColor="#0f172a" floodOpacity="0.18" />
+          </filter>
+          <filter id="cc-board-shadow" x="-10%" y="-10%" width="125%" height="125%">
+            <feDropShadow dx="1.5" dy="2.5" stdDeviation="2" floodColor="#0f172a" floodOpacity="0.10" />
+          </filter>
+        </defs>
         <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
           {/* Wires layer */}
           {wires.map((wire) => {
@@ -303,12 +312,20 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({ svgRef }) => {
                   />
                 )}
 
-                <ComponentSvg
-                  component={comp}
-                  simState={simState}
-                  isSimulating={isSimulating}
-                  onInteractiveClick={() => handleInteractiveToggle(comp)}
-                />
+                <g
+                  filter={
+                    comp.type === 'breadboard' || comp.type === 'breadboard_full'
+                      ? 'url(#cc-board-shadow)'
+                      : 'url(#cc-hw-shadow)'
+                  }
+                >
+                  <ComponentSvg
+                    component={comp}
+                    simState={simState}
+                    isSimulating={isSimulating}
+                    onInteractiveClick={() => handleInteractiveToggle(comp)}
+                  />
+                </g>
 
                 {/* Pins & Crisp Readable Pin Labels */}
                 {def.pins.map((pin) => {

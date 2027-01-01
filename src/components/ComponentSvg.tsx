@@ -513,11 +513,11 @@ export const ComponentSvg: React.FC<ComponentSvgProps> = ({
       return (
         <g>
           <defs>
-            {/* Authentic Arduino teal-blue PCB gradient */}
+            {/* Deep authentic Arduino PCB gradient (#00878F -> #006468) */}
             <linearGradient id={`unoPcb-${gid}`} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#00979D" />
-              <stop offset="45%" stopColor="#00878F" />
-              <stop offset="100%" stopColor="#006D77" />
+              <stop offset="0%" stopColor="#0b8e94" />
+              <stop offset="40%" stopColor="#006f74" />
+              <stop offset="100%" stopColor="#004d50" />
             </linearGradient>
             {/* Brushed metallic USB-B housing */}
             <linearGradient id={`usbMetal-${gid}`} x1="0" y1="0" x2="0" y2="1">
@@ -532,13 +532,35 @@ export const ComponentSvg: React.FC<ComponentSvgProps> = ({
             </linearGradient>
           </defs>
 
-          {/* PCB body with subtle drop outline */}
+          {/* PCB body with top-left specular bevel highlight */}
           <path
             d="M 6 0 L 234 0 Q 240 0 240 6 L 240 170 Q 240 176 234 176 L 6 176 Q 0 176 0 170 L 0 6 Q 0 0 6 0 Z"
             fill={`url(#unoPcb-${gid})`}
-            stroke="#004e54"
+            stroke="#003c3f"
             strokeWidth="1.5"
           />
+          <path
+            d="M 6 1.5 L 234 1.5 M 1.5 6 L 1.5 170"
+            stroke="#5eead4"
+            strokeWidth="1"
+            opacity="0.32"
+            fill="none"
+          />
+          {/* Micro SMD resistors & ceramic capacitors */}
+          <g>
+            {[
+              [48, 36], [48, 44], [48, 52],
+              [194, 128], [204, 128], [214, 128],
+            ].map(([sx, sy], i) => (
+              <g key={`smd-${i}`}>
+                <rect x={sx - 1} y={sy} width="2" height="3.2" fill="#e2e8f0" />
+                <rect x={sx + 1} y={sy} width="4" height="3.2" fill={i < 3 ? '#1e293b' : '#b45309'} />
+                <rect x={sx + 5} y={sy} width="2" height="3.2" fill="#e2e8f0" />
+              </g>
+            ))}
+            {/* ATmega16U2 USB-to-serial chip */}
+            <rect x="46" y="64" width="14" height="14" rx="1" fill="#0f172a" stroke="#475569" strokeWidth="0.6" />
+          </g>
 
           {/* Subtle silkscreen copper traces */}
           <g stroke="#00b4bd" strokeWidth="1" opacity="0.32" fill="none">
@@ -787,14 +809,28 @@ export const ComponentSvg: React.FC<ComponentSvgProps> = ({
           </defs>
           {/* PCB */}
           <rect x="0" y="4" width="96" height="44" rx="5" fill={`url(#usPcb-${gid})`} stroke="#075985" strokeWidth="1.2" />
-          {/* Left transducer */}
+          {/* Left transducer with woven metallic mesh grid */}
           <circle cx="24" cy="26" r="14.5" fill={`url(#usMesh-${gid})`} stroke="#334155" strokeWidth="1.2" />
           <circle cx="24" cy="26" r="10.5" fill="#1e293b" />
-          <circle cx="24" cy="26" r="9" fill="none" stroke="#475569" strokeWidth="0.6" strokeDasharray="1.5 1.5" />
-          {/* Right transducer */}
+          <g stroke="#64748b" strokeWidth="0.55" opacity="0.65">
+            <line x1="15" y1="22" x2="33" y2="22" />
+            <line x1="14" y1="26" x2="34" y2="26" />
+            <line x1="15" y1="30" x2="33" y2="30" />
+            <line x1="20" y1="17" x2="20" y2="35" />
+            <line x1="24" y1="16" x2="24" y2="36" />
+            <line x1="28" y1="17" x2="28" y2="35" />
+          </g>
+          {/* Right transducer with woven metallic mesh grid */}
           <circle cx="72" cy="26" r="14.5" fill={`url(#usMesh-${gid})`} stroke="#334155" strokeWidth="1.2" />
           <circle cx="72" cy="26" r="10.5" fill="#1e293b" />
-          <circle cx="72" cy="26" r="9" fill="none" stroke="#475569" strokeWidth="0.6" strokeDasharray="1.5 1.5" />
+          <g stroke="#64748b" strokeWidth="0.55" opacity="0.65">
+            <line x1="63" y1="22" x2="81" y2="22" />
+            <line x1="62" y1="26" x2="82" y2="26" />
+            <line x1="63" y1="30" x2="81" y2="30" />
+            <line x1="68" y1="17" x2="68" y2="35" />
+            <line x1="72" y1="16" x2="72" y2="36" />
+            <line x1="76" y1="17" x2="76" y2="35" />
+          </g>
           {/* Center silver crystal */}
           <rect x="43" y="21" width="10" height="5" rx="2.5" fill="#e2e8f0" stroke="#475569" strokeWidth="0.6" />
           <text x="48" y="15" textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#e0f2fe" fontFamily="monospace">
