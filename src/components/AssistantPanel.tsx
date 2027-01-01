@@ -231,7 +231,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
 
       {/* Collapsible API Key Settings */}
       {settingsOpen && (
-        <div className="p-3 bg-white border-b border-slate-200 space-y-2.5 text-xs">
+        <div className="max-h-56 overflow-y-auto p-3 bg-white border-b border-slate-200 space-y-2.5 text-xs">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
               <KeyRound className="w-3.5 h-3.5 text-teal-700" />
@@ -324,8 +324,8 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       {/* Hidden video mount fallback when not sharing so ref stays clean */}
       {!isSharingScreen && <video ref={screenVideoRef} className="hidden" muted playsInline />}
 
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-3">
+      {/* Messages (always-visible vertical scrollbar) */}
+      <div className="flex-1 min-h-0 overflow-y-scroll p-3 space-y-3">
         {messages.map((msg) => (
           <div
             key={msg.id}
