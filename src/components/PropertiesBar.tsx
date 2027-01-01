@@ -234,7 +234,7 @@ export const PropertiesBar: React.FC = () => {
             <label className="inline-flex items-center gap-1.5 text-slate-600 cursor-pointer">
               <input
                 type="checkbox"
-                checked={Boolean(selectedComp.props.soundEnabled)}
+                checked={selectedComp.props.soundEnabled !== false}
                 onChange={(e) => updateComponentProp(selectedComp.id, 'soundEnabled', e.target.checked)}
                 className="accent-teal-700"
               />

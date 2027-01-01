@@ -6,7 +6,7 @@ import { PropertiesBar } from './components/PropertiesBar';
 import { TopBar } from './components/TopBar';
 import { createTransientMemory, simulateCircuit } from './simulation/solver';
 import { useCircuitStore } from './store/useCircuitStore';
-import { setBuzzerTone } from './utils/sound';
+import { setBuzzerTone, unlockAudio } from './utils/sound';
 import { saveProjectToDisk } from './utils/fileSystem';
 
 export function App() {
@@ -71,6 +71,8 @@ export function App() {
       return;
     }
 
+    unlockAudio();
+
     let lastTs = performance.now();
     const timer = window.setInterval(() => {
       const now = performance.now();
@@ -89,11 +91,11 @@ export function App() {
       );
       setSimulationSnapshot(snapshot);
 
-      // Optional buzzer sound if enabled on an energized buzzer
+      // Play real buzzer tone whenever an energized buzzer has audio enabled (on by default)
       const activeBuzzer = components.find(
         (c) =>
           c.type === 'buzzer' &&
-          Boolean(c.props.soundEnabled) &&
+          c.props.soundEnabled !== false &&
           Boolean(snapshot.componentStates[c.id]?.active),
       );
       setBuzzerTone(Boolean(activeBuzzer), Number(activeBuzzer?.props.frequency ?? 880));

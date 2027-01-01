@@ -891,7 +891,7 @@ export const COMPONENT_CATALOG: Record<ComponentType, ComponentDefinition> = {
       { id: 'pos', label: '+', x: 16, y: 56, direction: 'passive' },
       { id: 'neg', label: '-', x: 40, y: 56, direction: 'passive' },
     ],
-    defaultProps: { frequency: 880, soundEnabled: false },
+    defaultProps: { frequency: 880, soundEnabled: true },
     description: 'Active/passive piezo sound indicator.',
   },
   dc_motor: {
